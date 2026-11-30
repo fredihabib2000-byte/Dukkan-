@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, Alert, Image, FlatList, Dimensions, Share,
+  ActivityIndicator, Alert, Image, FlatList, Dimensions, Share, ToastAndroid,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,8 @@ export default function ProductDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [storeId, setStoreIdLocal] = useState<string>('');
+  const [wishlisted, setWishlisted] = useState(false);
+  const [wishlistLoading, setWishlistLoading] = useState(false);
 
   const { addItem, items, storeId: cartStoreId } = useCartStore();
   const cartItem = items.find((i) => i.product.id === id);
@@ -44,8 +46,43 @@ export default function ProductDetailScreen() {
           if (sim) setSimilar(sim);
         }
         setLoading(false);
+
+        // Check if wishlisted
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          const { data: wl } = await supabase
+            .from('wishlists')
+            .select('id')
+            .eq('user_id', session.user.id)
+            .eq('product_id', id)
+            .maybeSingle();
+          if (wl) setWishlisted(true);
+        }
       });
   }, [id]);
+
+  const handleWishlist = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      Alert.alert('Sign in required', 'Please sign in to save items to your wishlist.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign In', onPress: () => router.push('/(auth)/login') },
+      ]);
+      return;
+    }
+    setWishlistLoading(true);
+    if (wishlisted) {
+      await supabase.from('wishlists').delete()
+        .eq('user_id', session.user.id).eq('product_id', id);
+      setWishlisted(false);
+      ToastAndroid.show('Removed from wishlist', ToastAndroid.SHORT);
+    } else {
+      await supabase.from('wishlists').insert({ user_id: session.user.id, product_id: id });
+      setWishlisted(true);
+      ToastAndroid.show('Added to wishlist ❤️', ToastAndroid.SHORT);
+    }
+    setWishlistLoading(false);
+  };
 
   const handleAdd = () => {
     if (!product) return;
@@ -91,8 +128,8 @@ export default function ProductDetailScreen() {
           }} activeOpacity={0.7}>
             <Ionicons name="share-social-outline" size={20} color="#374151" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.floatBtn, { right: 14 }]} activeOpacity={0.7}>
-            <Ionicons name="heart-outline" size={20} color="#374151" />
+          <TouchableOpacity style={[styles.floatBtn, { right: 14 }]} activeOpacity={0.7} onPress={handleWishlist} disabled={wishlistLoading}>
+            <Ionicons name={wishlisted ? 'heart' : 'heart-outline'} size={20} color={wishlisted ? '#EF4444' : '#374151'} />
           </TouchableOpacity>
         </View>
 

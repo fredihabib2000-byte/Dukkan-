@@ -223,6 +223,7 @@ export default function ProfileScreen() {
         <View style={styles.menu}>
           {[
             { icon: 'receipt-outline', label: 'Order History', onPress: () => router.push('/(tabs)/orders') },
+            { icon: 'heart-outline', label: 'My Wishlist', onPress: () => router.push('/wishlist') },
             { icon: 'help-circle-outline', label: 'Help & Support', onPress: () => Alert.alert('Help & Support', 'Contact us on WhatsApp for support.') },
           ].map((item) => (
             <TouchableOpacity key={item.label} style={styles.menuItem} onPress={item.onPress}>
