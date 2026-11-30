@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/hooks/useStore';
 
@@ -57,6 +58,7 @@ function todayStr() {
 }
 
 export default function ReportsPage() {
+  const router = useRouter();
   const { store, loading: storeLoading } = useStore();
   const [rows, setRows] = useState<CustomerRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -274,8 +276,15 @@ export default function ReportsPage() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((row, i) => (
-                <tr key={row.user_id ?? row.customer_phone} className="border-b border-gray-50 hover:bg-gray-50 transition">
+              {filtered.map((row, i) => {
+                const fromParam = period === 'custom' && customFrom ? `&from=${toISO(customFrom, false)}` : '';
+                const toParam   = period === 'custom' && customTo   ? `&to=${toISO(customTo, true)}`     : '';
+                const detailUrl = `/dashboard/reports/customer?phone=${encodeURIComponent(row.customer_phone)}&name=${encodeURIComponent(row.customer_name)}${fromParam}${toParam}`;
+                return (
+                <tr key={row.user_id ?? row.customer_phone}
+                  className="border-b border-gray-50 hover:bg-green-50 transition cursor-pointer"
+                  onClick={() => router.push(detailUrl)}
+                >
                   <td className="px-5 py-3.5 text-gray-400 font-medium">{i + 1}</td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">

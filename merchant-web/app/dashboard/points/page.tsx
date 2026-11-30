@@ -7,6 +7,7 @@ interface CustomerPoints {
   user_id: string;
   email: string;
   full_name: string | null;
+  phone: string | null;
   balance: number;
   last_earned: string | null;
 }
@@ -150,7 +151,7 @@ export default function PointsPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-gray-900 truncate">{c.full_name || '—'}</p>
-                  <p className="text-xs text-gray-400 truncate">{c.email}</p>
+                  <p className="text-xs text-gray-400 truncate">{c.phone || c.email}</p>
                 </div>
                 <div className="text-right">
                   <p className={`text-sm font-extrabold ${c.balance >= config.points_threshold ? 'text-green-600' : 'text-gray-800'}`}>
