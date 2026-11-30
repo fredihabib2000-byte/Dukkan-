@@ -15,11 +15,11 @@ import { ProductCardSkeleton, SkeletonBox } from '@/components/Skeleton';
 type Section = { title: string; catId: string; data: Product[][] };
 
 export default function StoreScreen() {
-  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const { slug, category: initCategory } = useLocalSearchParams<{ slug: string; category?: string }>();
   const [store, setStore] = useState<Store | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(initCategory ?? null);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

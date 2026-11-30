@@ -19,6 +19,7 @@ export default function ProductDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [quantity, setQuantity] = useState(1);
   const [storeId, setStoreIdLocal] = useState<string>('');
+  const [storeSlug, setStoreSlug] = useState<string>('');
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
 
@@ -27,12 +28,13 @@ export default function ProductDetailScreen() {
   const inCart = !!cartItem;
 
   useEffect(() => {
-    supabase.from('products').select('*, store:stores(id)').eq('id', id).single()
+    supabase.from('products').select('*, store:stores(id, slug)').eq('id', id).single()
       .then(async ({ data }) => {
         if (!data) { setLoading(false); return; }
         setProduct(data);
         const sid = (data as any).store?.id ?? data.store_id;
         setStoreIdLocal(sid);
+        if ((data as any).store?.slug) setStoreSlug((data as any).store.slug);
 
         // Fetch similar products (same category, same store, excluding current)
         if (data.category_id) {
@@ -187,7 +189,10 @@ export default function ProductDetailScreen() {
           <View style={styles.similarSection}>
             <View style={styles.similarHeader}>
               <Text style={styles.similarTitle}>Similar Items</Text>
-              <TouchableOpacity style={styles.arrowBtn}>
+              <TouchableOpacity
+                style={styles.arrowBtn}
+                onPress={() => storeSlug && product?.category_id && router.push(`/store/${storeSlug}?category=${product.category_id}`)}
+              >
                 <Ionicons name="arrow-forward" size={18} color="#374151" />
               </TouchableOpacity>
             </View>
