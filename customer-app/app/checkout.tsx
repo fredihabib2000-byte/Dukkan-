@@ -112,12 +112,17 @@ export default function CheckoutScreen() {
   const [discountPercent, setDiscountPercent] = useState(10);
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(false);
   const [redeemPoints, setRedeemPoints] = useState(false);
+  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherDiscount, setVoucherDiscount] = useState(0);
+  const [voucherApplied, setVoucherApplied] = useState(false);
+  const [voucherError, setVoucherError] = useState('');
 
   const subtotal = total();
   const discountAmount = redeemPoints && pointsBalance >= pointsThreshold
     ? parseFloat((subtotal * discountPercent / 100).toFixed(2))
     : 0;
-  const orderTotal = subtotal + deliveryFee - discountAmount;
+  const voucherAmount = voucherApplied ? parseFloat((subtotal * voucherDiscount / 100).toFixed(2)) : 0;
+  const orderTotal = subtotal + deliveryFee - discountAmount - voucherAmount;
 
   useEffect(() => {
     if (!storeId) return;
@@ -223,7 +228,8 @@ export default function CheckoutScreen() {
     }
 
     const finalDeliveryFee = deliveryFee;
-    const finalTotal = parseFloat((subtotal + finalDeliveryFee - discountApplied).toFixed(2));
+    const finalVoucherDiscount = voucherApplied ? parseFloat((subtotal * voucherDiscount / 100).toFixed(2)) : 0;
+    const finalTotal = parseFloat((subtotal + finalDeliveryFee - discountApplied - finalVoucherDiscount).toFixed(2));
 
     const { error } = await supabase.from('orders').insert({
       id: orderId,
@@ -233,7 +239,7 @@ export default function CheckoutScreen() {
       customer_phone: phone.trim(),
       subtotal,
       delivery_fee: finalDeliveryFee,
-      discount_amount: discountApplied,
+      discount_amount: discountApplied + finalVoucherDiscount,
       total: finalTotal,
       notes: deliveryNote || null,
       delivery_address: fullAddress,
@@ -247,6 +253,15 @@ export default function CheckoutScreen() {
       setLoading(false);
       Alert.alert('Error', 'Could not place order. Please try again.');
       return;
+    }
+
+    // Mark voucher as used with real order ID
+    if (voucherApplied && voucherCode) {
+      await supabase.rpc('apply_voucher', {
+        p_code: voucherCode.trim(),
+        p_store_id: storeId,
+        p_order_id: orderId,
+      });
     }
 
     await supabase.from('order_items').insert(
@@ -271,6 +286,9 @@ export default function CheckoutScreen() {
     const discountLine = discountApplied > 0
       ? `\nDiscount (${discountPercent}% pts): -$${discountApplied.toFixed(2)}`
       : '';
+    const voucherLine = finalVoucherDiscount > 0
+      ? `\n🎟️ Voucher (${voucherDiscount}%): -$${finalVoucherDiscount.toFixed(2)}`
+      : '';
     const instructionLabels: Record<string, string> = {
       door: 'Leave at door',
       call: 'Call on arrival',
@@ -286,7 +304,7 @@ export default function CheckoutScreen() {
       : '';
 
     const storeMsg = encodeURIComponent(
-      `🛒 *New Order — ${storeName}*\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}\n💳 ${paymentMethod === 'wish' ? 'Wish' : 'Cash on Delivery'}${scheduledLine}${instrLine}${notesLine}`
+      `🛒 *New Order — ${storeName}*\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}${voucherLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}\n💳 ${paymentMethod === 'wish' ? 'Wish' : 'Cash on Delivery'}${scheduledLine}${instrLine}${notesLine}`
     );
 
     const toStore = () => {
@@ -300,7 +318,7 @@ export default function CheckoutScreen() {
       const wDigits = wishNumber.replace(/\D/g, '');
       const wNum = wDigits.startsWith('961') ? wDigits : `961${wDigits}`;
       const wishMsg = encodeURIComponent(
-        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}${scheduledLine}${instrLine}${notesLine}`
+        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}${voucherLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}${scheduledLine}${instrLine}${notesLine}`
       );
       const buttons: any[] = [
         { text: 'Confirm Wish Payment 💜', onPress: () => { Linking.openURL(`whatsapp://send?phone=${wNum}&text=${wishMsg}`); router.replace('/(tabs)/orders'); } },
@@ -476,6 +494,64 @@ export default function CheckoutScreen() {
           )}
         </View>
 
+        {/* Voucher Code */}
+        {loyaltyEnabled && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Voucher Code</Text>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                placeholder="Enter code (e.g. DKK-A3X9-7BQ2)"
+                value={voucherCode}
+                onChangeText={t => { setVoucherCode(t.toUpperCase()); setVoucherError(''); setVoucherApplied(false); setVoucherDiscount(0); }}
+                autoCapitalize="characters"
+                placeholderTextColor="#9CA3AF"
+                editable={!voucherApplied}
+              />
+              {!voucherApplied ? (
+                <TouchableOpacity
+                  style={{ backgroundColor: '#16A34A', borderRadius: 10, paddingHorizontal: 16, justifyContent: 'center' }}
+                  onPress={async () => {
+                    if (!voucherCode.trim()) return;
+                    const { data } = await supabase.rpc('apply_voucher', {
+                      p_code: voucherCode.trim(),
+                      p_store_id: storeId,
+                      p_order_id: null,
+                    });
+                    if (data?.success) {
+                      setVoucherDiscount(data.discount_percent);
+                      setVoucherApplied(true);
+                      setVoucherError('');
+                    } else {
+                      setVoucherError(data?.error ?? 'Invalid voucher code');
+                    }
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 14 }}>Apply</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={{ backgroundColor: '#FEE2E2', borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}
+                  onPress={() => { setVoucherApplied(false); setVoucherDiscount(0); setVoucherCode(''); }}
+                >
+                  <Text style={{ color: '#EF4444', fontWeight: '700', fontSize: 13 }}>Remove</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            {voucherApplied && (
+              <View style={{ backgroundColor: '#F0FDF4', borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ fontSize: 16 }}>🎟️</Text>
+                <Text style={{ color: '#16A34A', fontWeight: '700', fontSize: 13 }}>
+                  {voucherDiscount}% voucher applied! You save ${voucherAmount.toFixed(2)}
+                </Text>
+              </View>
+            )}
+            {!!voucherError && (
+              <Text style={{ color: '#EF4444', fontSize: 12, fontWeight: '600' }}>{voucherError}</Text>
+            )}
+          </View>
+        )}
+
         {/* Loyalty Points */}
         {loyaltyEnabled && pointsBalance > 0 && (
           <View style={styles.section}>
@@ -535,6 +611,12 @@ export default function CheckoutScreen() {
             <View style={styles.lineRow}>
               <Text style={styles.lineLabel}>Points Discount ({discountPercent}%)</Text>
               <Text style={[styles.lineValue, { color: '#16A34A' }]}>-${discountAmount.toFixed(2)}</Text>
+            </View>
+          )}
+          {voucherAmount > 0 && (
+            <View style={styles.lineRow}>
+              <Text style={styles.lineLabel}>🎟️ Voucher ({voucherDiscount}%)</Text>
+              <Text style={[styles.lineValue, { color: '#7C3AED' }]}>-${voucherAmount.toFixed(2)}</Text>
             </View>
           )}
           <View style={[styles.lineRow, styles.totalRow]}>
