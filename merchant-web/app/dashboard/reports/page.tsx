@@ -69,6 +69,7 @@ export default function ReportsPage() {
   const [customTo, setCustomTo] = useState(todayStr());
   const [sortKey, setSortKey] = useState<SortKey>('total_spent');
   const [sortAsc, setSortAsc] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
 
   const fetchReport = useCallback(async () => {
     if (!store) return;
@@ -224,14 +225,49 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="mb-4">
+      {/* Search with autocomplete */}
+      <div className="mb-4 relative">
         <input
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={e => { setSearch(e.target.value); setShowDropdown(true); }}
+          onFocus={() => setShowDropdown(true)}
+          onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
           placeholder="Search by name or phone…"
           className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-gray-50"
         />
+        {showDropdown && search.length > 0 && filtered.length > 0 && (
+          <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden max-h-64 overflow-y-auto">
+            {filtered.slice(0, 8).map(row => {
+              const fromParam = period === 'custom' && customFrom ? `&from=${toISO(customFrom, false)}` : '';
+              const toParam   = period === 'custom' && customTo   ? `&to=${toISO(customTo, true)}`     : '';
+              const detailUrl = `/dashboard/reports/customer?phone=${encodeURIComponent(row.customer_phone)}&name=${encodeURIComponent(row.customer_name)}${fromParam}${toParam}`;
+              return (
+                <button
+                  key={row.customer_phone}
+                  onMouseDown={() => router.push(detailUrl)}
+                  className="w-full flex items-center gap-3 px-4 py-3 hover:bg-green-50 transition text-left"
+                >
+                  <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-700 font-extrabold flex items-center justify-center text-sm flex-shrink-0">
+                    {row.customer_name[0]?.toUpperCase() ?? '?'}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{row.customer_name}</p>
+                    <p className="text-xs text-gray-400">{row.customer_phone}</p>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-xs font-bold text-gray-700">{row.order_count} orders</p>
+                    <p className="text-xs text-green-600 font-semibold">${Number(row.total_spent).toFixed(2)}</p>
+                  </div>
+                </button>
+              );
+            })}
+            {filtered.length > 8 && (
+              <div className="px-4 py-2 text-xs text-gray-400 text-center border-t border-gray-100">
+                +{filtered.length - 8} more — keep typing to narrow down
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {fetchError && (
