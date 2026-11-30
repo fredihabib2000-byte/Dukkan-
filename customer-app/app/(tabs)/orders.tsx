@@ -1,39 +1,44 @@
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
+import {
+  View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity,
+  RefreshControl, TextInput, Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Order, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from '@/lib/types';
 
-type Period = 'today' | 'week' | 'month' | '3months';
+type Period = 'today' | 'week' | 'month' | '3months' | 'custom';
 
 const FILTERS: { key: Period; label: string }[] = [
   { key: 'today',   label: 'Today' },
   { key: 'week',    label: 'This Week' },
   { key: 'month',   label: 'This Month' },
   { key: '3months', label: '3 Months' },
+  { key: 'custom',  label: 'Custom' },
 ];
 
-function getPeriodFrom(period: Period): string {
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getPeriodDates(period: Exclude<Period, 'custom'>): { from: string; to: string } {
   const now = new Date();
+  const to = now.toISOString();
   if (period === 'today') {
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+    return { from: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(), to };
   }
   if (period === 'week') {
-    const d = new Date(now);
-    d.setDate(d.getDate() - 6);
-    d.setHours(0, 0, 0, 0);
-    return d.toISOString();
+    const d = new Date(now); d.setDate(d.getDate() - 6); d.setHours(0, 0, 0, 0);
+    return { from: d.toISOString(), to };
   }
   if (period === 'month') {
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    return { from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString(), to };
   }
   // 3months
-  const d = new Date(now);
-  d.setMonth(d.getMonth() - 3);
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
+  const d = new Date(now); d.setMonth(d.getMonth() - 3); d.setHours(0, 0, 0, 0);
+  return { from: d.toISOString(), to };
 }
 
 export default function OrdersScreen() {
@@ -43,16 +48,31 @@ export default function OrdersScreen() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [userId, setUserId] = useState('');
   const [period, setPeriod] = useState<Period>('month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState(todayStr());
 
-  const fetchOrders = useCallback(async (uid: string, p: Period) => {
-    const from = getPeriodFrom(p);
-    const { data } = await supabase
+  const fetchOrders = useCallback(async (uid: string, p: Period, cFrom?: string, cTo?: string) => {
+    let from: string | undefined;
+    let to: string | undefined;
+
+    if (p === 'custom') {
+      if (cFrom) { const d = new Date(cFrom); d.setHours(0,0,0,0); from = d.toISOString(); }
+      if (cTo)   { const d = new Date(cTo);   d.setHours(23,59,59,999); to = d.toISOString(); }
+    } else {
+      ({ from, to } = getPeriodDates(p));
+    }
+
+    let q = supabase
       .from('orders')
       .select('*, store:stores(name, logo_url), order_items(*)')
       .eq('user_id', uid)
-      .gte('created_at', from)
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(100);
+
+    if (from) q = q.gte('created_at', from);
+    if (to)   q = q.lte('created_at', to);
+
+    const { data } = await q;
     if (data) setOrders(data as Order[]);
     setLoading(false);
     setRefreshing(false);
@@ -63,7 +83,7 @@ export default function OrdersScreen() {
       if (session) {
         setAuthed(true);
         setUserId(session.user.id);
-        fetchOrders(session.user.id, period);
+        fetchOrders(session.user.id, 'month');
       } else {
         setAuthed(false);
         setLoading(false);
@@ -72,17 +92,24 @@ export default function OrdersScreen() {
   }, []);
 
   useEffect(() => {
-    if (userId) {
+    if (userId && period !== 'custom') {
       setLoading(true);
       fetchOrders(userId, period);
     }
   }, [period, userId]);
 
-  const onRefresh = () => { setRefreshing(true); if (userId) fetchOrders(userId, period); };
+  const applyCustom = () => {
+    if (!customFrom || !customTo || !userId) return;
+    setLoading(true);
+    fetchOrders(userId, 'custom', customFrom, customTo);
+  };
 
-  if (authed === null) {
-    return <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />;
-  }
+  const onRefresh = () => {
+    setRefreshing(true);
+    fetchOrders(userId, period, customFrom, customTo);
+  };
+
+  if (authed === null) return <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />;
 
   if (!authed) {
     return (
@@ -106,7 +133,7 @@ export default function OrdersScreen() {
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>My Orders</Text>
 
-      {/* Period filter */}
+      {/* Period filter chips */}
       <View style={styles.filterRow}>
         {FILTERS.map(f => (
           <TouchableOpacity
@@ -118,6 +145,44 @@ export default function OrdersScreen() {
           </TouchableOpacity>
         ))}
       </View>
+
+      {/* Custom date pickers */}
+      {period === 'custom' && (
+        <View style={styles.customRow}>
+          <View style={styles.dateField}>
+            <Text style={styles.dateLabel}>From</Text>
+            <TextInput
+              style={styles.dateInput}
+              value={customFrom}
+              onChangeText={setCustomFrom}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="numeric"
+              maxLength={10}
+            />
+          </View>
+          <Ionicons name="arrow-forward" size={16} color="#9CA3AF" />
+          <View style={styles.dateField}>
+            <Text style={styles.dateLabel}>To</Text>
+            <TextInput
+              style={styles.dateInput}
+              value={customTo}
+              onChangeText={setCustomTo}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor="#9CA3AF"
+              keyboardType="numeric"
+              maxLength={10}
+            />
+          </View>
+          <TouchableOpacity
+            style={[styles.applyBtn, (!customFrom || !customTo) && { opacity: 0.4 }]}
+            onPress={applyCustom}
+            disabled={!customFrom || !customTo}
+          >
+            <Text style={styles.applyText}>Apply</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {loading ? (
         <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />
@@ -179,18 +244,32 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
   title: { fontSize: 22, fontWeight: '800', color: '#111827', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
 
-  filterRow: {
-    flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12, gap: 8, flexWrap: 'wrap',
-  },
+  filterRow: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 10, gap: 8, flexWrap: 'wrap' },
   filterBtn: {
     paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
     backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB',
   },
-  filterBtnActive: {
-    backgroundColor: '#16A34A', borderColor: '#16A34A',
-  },
+  filterBtnActive: { backgroundColor: '#16A34A', borderColor: '#16A34A' },
   filterText: { fontSize: 13, fontWeight: '600', color: '#6B7280' },
   filterTextActive: { color: '#fff' },
+
+  customRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    marginHorizontal: 16, marginBottom: 12,
+    backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#E5E7EB',
+    padding: 12,
+  },
+  dateField: { flex: 1 },
+  dateLabel: { fontSize: 10, fontWeight: '700', color: '#9CA3AF', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 },
+  dateInput: {
+    fontSize: 13, color: '#111827', fontWeight: '600',
+    borderBottomWidth: 1, borderBottomColor: '#E5E7EB', paddingBottom: 4,
+  },
+  applyBtn: {
+    backgroundColor: '#16A34A', paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: 10,
+  },
+  applyText: { color: '#fff', fontWeight: '700', fontSize: 13 },
 
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   card: {
