@@ -89,6 +89,7 @@ export default function ProductsPage() {
                   <th className="px-6 py-3 text-left">Category</th>
                   <th className="px-6 py-3 text-right">Price</th>
                   <th className="px-6 py-3 text-center">Discount</th>
+                  <th className="px-6 py-3 text-center">Stock</th>
                   <th className="px-6 py-3 text-center">Status</th>
                   <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
@@ -122,6 +123,19 @@ export default function ProductsPage() {
                       ) : product.has_free_gift ? (
                         <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">🎁 Gift</span>
                       ) : <span className="text-gray-300">—</span>}
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      {!product.track_inventory ? (
+                        <span className="text-gray-300 text-xs">—</span>
+                      ) : product.stock_quantity === 0 ? (
+                        <span className="bg-red-100 text-red-700 text-xs font-bold px-2 py-1 rounded-full">Out of Stock</span>
+                      ) : product.stock_quantity != null && product.stock_quantity <= 5 ? (
+                        <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-1 rounded-full">{product.stock_quantity} left</span>
+                      ) : product.stock_quantity != null ? (
+                        <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">{product.stock_quantity} in stock</span>
+                      ) : (
+                        <span className="text-gray-300 text-xs">—</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-center">
                       <button onClick={() => toggleAvailable(product)}

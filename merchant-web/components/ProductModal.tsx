@@ -24,7 +24,8 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
     free_gift_label: product?.free_gift_label ?? '',
     is_available: product?.is_available ?? true,
     is_featured: product?.is_featured ?? false,
-    stock_quantity: product?.stock_quantity?.toString() ?? '0',
+    stock_quantity: product?.stock_quantity?.toString() ?? '',
+    track_inventory: product?.track_inventory ?? false,
   });
 
   const [images, setImages] = useState<string[]>(product?.images ?? []);
@@ -67,7 +68,8 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
       free_gift_label: form.free_gift_label || null,
       is_available: form.is_available,
       is_featured: form.is_featured,
-      stock_quantity: parseInt(form.stock_quantity),
+      track_inventory: form.track_inventory,
+      stock_quantity: form.track_inventory && form.stock_quantity !== '' ? parseInt(form.stock_quantity) : null,
       images,
     });
   };
@@ -142,15 +144,21 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Discount %">
-              <input type="number" min="0" max="99" value={form.discount_percent} onChange={e => set('discount_percent', e.target.value)}
-                className={input} placeholder="e.g. 20" />
-            </Field>
-            <Field label="Stock Quantity">
+          <Field label="Discount %">
+            <input type="number" min="0" max="99" value={form.discount_percent} onChange={e => set('discount_percent', e.target.value)}
+              className={input} placeholder="e.g. 20" />
+          </Field>
+
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">Stock Tracking</label>
+            <label className="flex items-center gap-2 cursor-pointer mb-2">
+              <input type="checkbox" checked={form.track_inventory} onChange={e => set('track_inventory', e.target.checked)} className="w-4 h-4 accent-brand-600" />
+              <span className="text-sm text-gray-700">Track inventory for this product</span>
+            </label>
+            {form.track_inventory && (
               <input type="number" min="0" value={form.stock_quantity} onChange={e => set('stock_quantity', e.target.value)}
-                className={input} />
-            </Field>
+                className={input} placeholder="Quantity in stock (0 = out of stock)" />
+            )}
           </div>
 
           {/* Free gift */}

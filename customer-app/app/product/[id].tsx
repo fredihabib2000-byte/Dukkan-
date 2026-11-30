@@ -26,6 +26,8 @@ export default function ProductDetailScreen() {
   const { addItem, items, storeId: cartStoreId } = useCartStore();
   const cartItem = items.find((i) => i.product.id === id);
   const inCart = !!cartItem;
+  const isOutOfStock = (p: Product) => p.track_inventory && p.stock_quantity === 0;
+  const isLowStock = (p: Product) => p.track_inventory && p.stock_quantity != null && p.stock_quantity > 0 && p.stock_quantity <= 5;
 
   useEffect(() => {
     supabase.from('products').select('*, store:stores(id, slug)').eq('id', id).single()
@@ -176,6 +178,20 @@ export default function ProductDetailScreen() {
             <Text style={styles.description}>{product.description}</Text>
           ) : null}
 
+          {/* Stock status */}
+          {isOutOfStock(product) && (
+            <View style={styles.outOfStockCard}>
+              <Ionicons name="close-circle-outline" size={18} color="#EF4444" />
+              <Text style={styles.outOfStockCardText}>Out of Stock — this item is currently unavailable</Text>
+            </View>
+          )}
+          {isLowStock(product) && (
+            <View style={styles.lowStockCard}>
+              <Ionicons name="alert-circle-outline" size={18} color="#F97316" />
+              <Text style={styles.lowStockCardText}>Only {product.stock_quantity} left in stock!</Text>
+            </View>
+          )}
+
           {product.free_gift_label ? (
             <View style={styles.giftCard}>
               <Ionicons name="gift-outline" size={18} color="#16A34A" />
@@ -210,19 +226,27 @@ export default function ProductDetailScreen() {
 
       {/* Bottom action */}
       <View style={styles.bottom}>
-        <View style={styles.qtyRow}>
-          <TouchableOpacity style={styles.qtyBtn} onPress={() => setQuantity(Math.max(1, quantity - 1))}>
-            <Ionicons name="remove" size={20} color="#374151" />
-          </TouchableOpacity>
-          <Text style={styles.qty}>{quantity}</Text>
-          <TouchableOpacity style={[styles.qtyBtn, styles.qtyBtnAdd]} onPress={() => setQuantity(quantity + 1)}>
-            <Ionicons name="add" size={20} color="#fff" />
-          </TouchableOpacity>
-        </View>
-        <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
-          <Text style={styles.addBtnText}>{inCart ? 'Add More' : 'Add'}</Text>
-          <Text style={styles.addBtnPrice}>${(product.price * quantity).toFixed(2)}</Text>
-        </TouchableOpacity>
+        {isOutOfStock(product) ? (
+          <View style={[styles.addBtn, styles.addBtnDisabled, { flex: 1 }]}>
+            <Text style={[styles.addBtnText, { color: '#9CA3AF' }]}>Out of Stock</Text>
+          </View>
+        ) : (
+          <>
+            <View style={styles.qtyRow}>
+              <TouchableOpacity style={styles.qtyBtn} onPress={() => setQuantity(Math.max(1, quantity - 1))}>
+                <Ionicons name="remove" size={20} color="#374151" />
+              </TouchableOpacity>
+              <Text style={styles.qty}>{quantity}</Text>
+              <TouchableOpacity style={[styles.qtyBtn, styles.qtyBtnAdd]} onPress={() => setQuantity(quantity + 1)}>
+                <Ionicons name="add" size={20} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
+              <Text style={styles.addBtnText}>{inCart ? 'Add More' : 'Add'}</Text>
+              <Text style={styles.addBtnPrice}>${(product.price * quantity).toFixed(2)}</Text>
+            </TouchableOpacity>
+          </>
+        )}
       </View>
     </View>
   );
@@ -344,6 +368,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
     paddingHorizontal: 20,
   },
+  addBtnDisabled: { backgroundColor: '#F3F4F6', justifyContent: 'center' },
   addBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   addBtnPrice: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  outOfStockCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#FEE2E2', borderRadius: 10, padding: 12, marginTop: 14,
+  },
+  outOfStockCardText: { color: '#991B1B', fontSize: 13, fontWeight: '600', flex: 1 },
+  lowStockCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    backgroundColor: '#FFF7ED', borderRadius: 10, padding: 12, marginTop: 14,
+  },
+  lowStockCardText: { color: '#C2410C', fontSize: 13, fontWeight: '700', flex: 1 },
 });

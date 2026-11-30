@@ -14,21 +14,30 @@ export function ProductCard({ product, storeId, onPress }: Props) {
   const hasDiscount = !!product.discount_percent;
   const img = product.images?.[0];
   const saved = isSaved(product.id);
+  const isOutOfStock = product.track_inventory && product.stock_quantity === 0;
+  const isLowStock = product.track_inventory && product.stock_quantity != null && product.stock_quantity > 0 && product.stock_quantity <= 5;
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.9}>
+    <TouchableOpacity style={styles.card} onPress={isOutOfStock ? undefined : onPress} activeOpacity={isOutOfStock ? 1 : 0.9}>
       {/* Image area */}
       <View style={styles.imageWrap}>
         {img ? (
-          <Image source={{ uri: img }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: img }} style={[styles.image, isOutOfStock && styles.imageGray]} resizeMode="cover" />
         ) : (
           <View style={styles.imagePlaceholder}>
             <Ionicons name="cube-outline" size={36} color="#D1FAE5" />
           </View>
         )}
 
+        {/* Out of stock overlay */}
+        {isOutOfStock && (
+          <View style={styles.outOfStockOverlay}>
+            <Text style={styles.outOfStockText}>Out of Stock</Text>
+          </View>
+        )}
+
         {/* Badges */}
-        {hasDiscount && (
+        {!isOutOfStock && hasDiscount && (
           <View style={styles.badgeStack}>
             <View style={styles.discountBadge}>
               <Text style={styles.discountText}>{product.discount_percent}% OFF</Text>
@@ -40,7 +49,7 @@ export function ProductCard({ product, storeId, onPress }: Props) {
             )}
           </View>
         )}
-        {!hasDiscount && product.has_free_gift && (
+        {!isOutOfStock && !hasDiscount && product.has_free_gift && (
           <View style={styles.badgeStack}>
             <View style={styles.giftBadge}>
               <Text style={styles.giftText}>FREE GIFT</Text>
@@ -63,27 +72,30 @@ export function ProductCard({ product, storeId, onPress }: Props) {
       </View>
 
       <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={2}>{product.name}</Text>
+        <Text style={[styles.name, isOutOfStock && styles.nameGray]} numberOfLines={2}>{product.name}</Text>
         {product.unit ? <Text style={styles.unit}>{product.unit}</Text> : null}
+        {isLowStock && (
+          <Text style={styles.lowStockText}>Only {product.stock_quantity} left!</Text>
+        )}
 
         <View style={styles.bottom}>
           <View>
-            <Text style={[styles.price, hasDiscount && styles.priceRed]}>
+            <Text style={[styles.price, hasDiscount && !isOutOfStock && styles.priceRed, isOutOfStock && styles.priceGray]}>
               ${product.price.toFixed(2)}
             </Text>
-            {product.compare_at_price ? (
+            {product.compare_at_price && !isOutOfStock ? (
               <Text style={styles.comparePrice}>${product.compare_at_price.toFixed(2)}</Text>
             ) : null}
           </View>
 
-          {qty === 0 ? (
+          {!isOutOfStock && qty === 0 ? (
             <TouchableOpacity
               style={styles.addBtn}
               onPress={(e) => { e.stopPropagation(); addItem(product, storeId); }}
             >
               <Ionicons name="add" size={22} color="#fff" />
             </TouchableOpacity>
-          ) : (
+          ) : !isOutOfStock ? (
             <View style={styles.qtyControl}>
               <TouchableOpacity
                 style={styles.qtyBtn}
@@ -99,7 +111,7 @@ export function ProductCard({ product, storeId, onPress }: Props) {
                 <Ionicons name="add" size={14} color="#fff" />
               </TouchableOpacity>
             </View>
-          )}
+          ) : null}
         </View>
       </View>
     </TouchableOpacity>
@@ -149,4 +161,13 @@ const styles = StyleSheet.create({
   },
   qtyBtnAdd: { backgroundColor: '#16A34A' },
   qty: { fontSize: 14, fontWeight: '700', color: '#111827', minWidth: 18, textAlign: 'center' },
+  outOfStockOverlay: {
+    ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)',
+    justifyContent: 'center', alignItems: 'center',
+  },
+  outOfStockText: { color: '#fff', fontSize: 12, fontWeight: '800', letterSpacing: 0.5 },
+  imageGray: { opacity: 0.6 },
+  nameGray: { color: '#9CA3AF' },
+  priceGray: { color: '#9CA3AF' },
+  lowStockText: { fontSize: 11, color: '#F97316', fontWeight: '700', marginTop: 2 },
 });

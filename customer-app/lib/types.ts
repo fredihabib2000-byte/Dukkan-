@@ -41,6 +41,8 @@ export type Product = {
   free_gift_label: string | null;
   is_available: boolean;
   is_featured: boolean;
+  stock_quantity: number | null;
+  track_inventory: boolean;
 };
 
 export type Order = {
