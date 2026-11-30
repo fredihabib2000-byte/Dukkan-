@@ -14,17 +14,25 @@ type CustomerRow = {
 };
 
 type SortKey = 'total_spent' | 'order_count' | 'points_balance' | 'last_order_at';
-type Period = 'all' | 'month' | 'week' | 'today';
+type Period = 'all' | 'month' | 'week' | 'today' | 'custom';
 
 const PERIODS: { key: Period; label: string }[] = [
-  { key: 'all',   label: 'All Time' },
-  { key: 'month', label: 'This Month' },
-  { key: 'week',  label: 'This Week' },
-  { key: 'today', label: 'Today' },
+  { key: 'all',    label: 'All Time' },
+  { key: 'month',  label: 'This Month' },
+  { key: 'week',   label: 'This Week' },
+  { key: 'today',  label: 'Today' },
+  { key: 'custom', label: 'Custom Range' },
 ];
 
+function toISO(dateStr: string, end = false): string {
+  const d = new Date(dateStr);
+  if (end) { d.setHours(23, 59, 59, 999); }
+  else { d.setHours(0, 0, 0, 0); }
+  return d.toISOString();
+}
+
 function getPeriodDates(period: Period): { from?: string; to?: string } {
-  if (period === 'all') return {};
+  if (period === 'all' || period === 'custom') return {};
   const now = new Date();
   const to = now.toISOString();
   if (period === 'today') {
@@ -44,19 +52,35 @@ function getPeriodDates(period: Period): { from?: string; to?: string } {
   return {};
 }
 
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export default function ReportsPage() {
   const { store, loading: storeLoading } = useStore();
   const [rows, setRows] = useState<CustomerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<Period>('all');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState(todayStr());
   const [sortKey, setSortKey] = useState<SortKey>('total_spent');
   const [sortAsc, setSortAsc] = useState(false);
 
   const fetchReport = useCallback(async () => {
     if (!store) return;
     setLoading(true);
-    const { from, to } = getPeriodDates(period);
+
+    let from: string | undefined;
+    let to: string | undefined;
+
+    if (period === 'custom') {
+      if (customFrom) from = toISO(customFrom, false);
+      if (customTo)   to   = toISO(customTo, true);
+    } else {
+      ({ from, to } = getPeriodDates(period));
+    }
+
     const { data, error } = await supabase.rpc('get_customer_sales_report', {
       p_store_id:  store.id,
       p_from_date: from ?? null,
@@ -64,9 +88,11 @@ export default function ReportsPage() {
     });
     if (!error && data) setRows(data as CustomerRow[]);
     setLoading(false);
-  }, [store, period]);
+  }, [store, period, customFrom, customTo]);
 
-  useEffect(() => { fetchReport(); }, [fetchReport]);
+  useEffect(() => {
+    if (period !== 'custom') fetchReport();
+  }, [fetchReport, period]);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortAsc(a => !a);
@@ -105,25 +131,68 @@ export default function ReportsPage() {
 
   return (
     <div className="p-8 max-w-5xl">
-      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">Sales by Customer</h1>
-          <p className="text-sm text-gray-500 mt-1">Top customers ranked by total amount spent.</p>
+      <div className="mb-6">
+        <div className="flex items-start justify-between flex-wrap gap-4">
+          <div>
+            <h1 className="text-2xl font-extrabold text-gray-900">Sales by Customer</h1>
+            <p className="text-sm text-gray-500 mt-1">Top customers ranked by total amount spent.</p>
+          </div>
+          {/* Period filter */}
+          <div className="flex gap-2 flex-wrap">
+            {PERIODS.map(p => (
+              <button key={p.key} onClick={() => setPeriod(p.key)}
+                className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition ${
+                  period === p.key
+                    ? 'bg-brand-600 text-white'
+                    : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
-        {/* Period filter */}
-        <div className="flex gap-2 flex-wrap">
-          {PERIODS.map(p => (
-            <button key={p.key} onClick={() => setPeriod(p.key)}
-              className={`px-3 py-1.5 rounded-xl text-sm font-semibold transition ${
-                period === p.key
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-              }`}
+
+        {/* Custom date range row */}
+        {period === 'custom' && (
+          <div className="mt-4 flex items-center gap-3 flex-wrap bg-white border border-gray-200 rounded-2xl px-5 py-4">
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">From</label>
+              <input
+                type="date"
+                value={customFrom}
+                max={customTo || todayStr()}
+                onChange={e => setCustomFrom(e.target.value)}
+                className="border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-gray-50"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap">To</label>
+              <input
+                type="date"
+                value={customTo}
+                min={customFrom}
+                max={todayStr()}
+                onChange={e => setCustomTo(e.target.value)}
+                className="border border-gray-200 rounded-xl px-3 py-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-brand-500 bg-gray-50"
+              />
+            </div>
+            <button
+              onClick={fetchReport}
+              disabled={!customFrom || !customTo}
+              className="px-5 py-2 bg-brand-600 text-white rounded-xl text-sm font-semibold hover:bg-brand-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
             >
-              {p.label}
+              Apply
             </button>
-          ))}
-        </div>
+            {customFrom && customTo && (
+              <span className="text-xs text-gray-400">
+                {new Date(customFrom).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                {' → '}
+                {new Date(customTo).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Summary */}
