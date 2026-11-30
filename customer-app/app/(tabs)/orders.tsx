@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TouchableOpacity, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -6,31 +6,64 @@ import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Order, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from '@/lib/types';
 
+type Period = 'today' | 'week' | 'month' | '3months';
+
+const FILTERS: { key: Period; label: string }[] = [
+  { key: 'today',   label: 'Today' },
+  { key: 'week',    label: 'This Week' },
+  { key: 'month',   label: 'This Month' },
+  { key: '3months', label: '3 Months' },
+];
+
+function getPeriodFrom(period: Period): string {
+  const now = new Date();
+  if (period === 'today') {
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+  }
+  if (period === 'week') {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 6);
+    d.setHours(0, 0, 0, 0);
+    return d.toISOString();
+  }
+  if (period === 'month') {
+    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  }
+  // 3months
+  const d = new Date(now);
+  d.setMonth(d.getMonth() - 3);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
 export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const [userId, setUserId] = useState('');
+  const [period, setPeriod] = useState<Period>('month');
 
-  const fetchOrders = async (userId: string) => {
+  const fetchOrders = useCallback(async (uid: string, p: Period) => {
+    const from = getPeriodFrom(p);
     const { data } = await supabase
       .from('orders')
       .select('*, store:stores(name, logo_url), order_items(*)')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .eq('user_id', uid)
+      .gte('created_at', from)
+      .order('created_at', { ascending: false })
+      .limit(50);
     if (data) setOrders(data as Order[]);
     setLoading(false);
     setRefreshing(false);
-  };
-
-  const [userId, setUserId] = useState('');
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session) {
         setAuthed(true);
         setUserId(session.user.id);
-        fetchOrders(session.user.id);
+        fetchOrders(session.user.id, period);
       } else {
         setAuthed(false);
         setLoading(false);
@@ -38,9 +71,16 @@ export default function OrdersScreen() {
     });
   }, []);
 
-  const onRefresh = () => { setRefreshing(true); if (userId) fetchOrders(userId); };
+  useEffect(() => {
+    if (userId) {
+      setLoading(true);
+      fetchOrders(userId, period);
+    }
+  }, [period, userId]);
 
-  if (authed === null || loading) {
+  const onRefresh = () => { setRefreshing(true); if (userId) fetchOrders(userId, period); };
+
+  if (authed === null) {
     return <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />;
   }
 
@@ -65,19 +105,37 @@ export default function OrdersScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>My Orders</Text>
-      <FlatList
-        data={orders}
-        keyExtractor={(o) => o.id}
-        renderItem={({ item }) => <OrderCard order={item} />}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#16A34A" />}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="receipt-outline" size={48} color="#D1FAE5" />
-            <Text style={styles.emptyText}>No orders yet</Text>
-          </View>
-        }
-      />
+
+      {/* Period filter */}
+      <View style={styles.filterRow}>
+        {FILTERS.map(f => (
+          <TouchableOpacity
+            key={f.key}
+            style={[styles.filterBtn, period === f.key && styles.filterBtnActive]}
+            onPress={() => setPeriod(f.key)}
+          >
+            <Text style={[styles.filterText, period === f.key && styles.filterTextActive]}>{f.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {loading ? (
+        <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />
+      ) : (
+        <FlatList
+          data={orders}
+          keyExtractor={(o) => o.id}
+          renderItem={({ item }) => <OrderCard order={item} />}
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#16A34A" />}
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Ionicons name="receipt-outline" size={48} color="#D1FAE5" />
+              <Text style={styles.emptyText}>No orders in this period</Text>
+            </View>
+          }
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -92,7 +150,7 @@ function OrderCard({ order }: { order: Order }) {
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.7} onPress={() => router.push({ pathname: '/order/[id]', params: { id: order.id } } as any)}>
       <View style={styles.cardHeader}>
-        <View>
+        <View style={{ flex: 1, marginRight: 8 }}>
           <Text style={styles.storeName}>{(order.store as any)?.name ?? 'Store'}</Text>
           <Text style={styles.date}>{date} · {time} · {itemCount} item{itemCount !== 1 ? 's' : ''}</Text>
         </View>
@@ -119,7 +177,21 @@ function OrderCard({ order }: { order: Order }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F9FAFB' },
-  title: { fontSize: 22, fontWeight: '800', color: '#111827', padding: 20, paddingBottom: 12 },
+  title: { fontSize: 22, fontWeight: '800', color: '#111827', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12 },
+
+  filterRow: {
+    flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 12, gap: 8, flexWrap: 'wrap',
+  },
+  filterBtn: {
+    paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20,
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#E5E7EB',
+  },
+  filterBtnActive: {
+    backgroundColor: '#16A34A', borderColor: '#16A34A',
+  },
+  filterText: { fontSize: 13, fontWeight: '600', color: '#6B7280' },
+  filterTextActive: { color: '#fff' },
+
   list: { paddingHorizontal: 16, paddingBottom: 24 },
   card: {
     backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 12,
@@ -128,7 +200,7 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   storeName: { fontSize: 16, fontWeight: '700', color: '#111827' },
   date: { fontSize: 13, color: '#6B7280', marginTop: 2 },
-  statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  statusBadge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, flexShrink: 0 },
   statusText: { fontSize: 12, fontWeight: '700' },
   divider: { height: 1, backgroundColor: '#F3F4F6', marginVertical: 12 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
