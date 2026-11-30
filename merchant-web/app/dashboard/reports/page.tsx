@@ -60,6 +60,7 @@ export default function ReportsPage() {
   const { store, loading: storeLoading } = useStore();
   const [rows, setRows] = useState<CustomerRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState<Period>('all');
   const [customFrom, setCustomFrom] = useState('');
@@ -86,7 +87,13 @@ export default function ReportsPage() {
       p_from_date: from ?? null,
       p_to_date:   to   ?? null,
     });
-    if (!error && data) setRows(data as CustomerRow[]);
+    if (error) {
+      setFetchError(error.message);
+      console.error('Reports RPC error:', error);
+    } else {
+      setFetchError(null);
+      if (data) setRows(data as CustomerRow[]);
+    }
     setLoading(false);
   }, [store, period, customFrom, customTo]);
 
@@ -224,6 +231,12 @@ export default function ReportsPage() {
           className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-gray-50"
         />
       </div>
+
+      {fetchError && (
+        <div className="mb-4 bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 font-medium">
+          ⚠️ Error: {fetchError}
+        </div>
+      )}
 
       {loading ? (
         <div className="animate-pulse space-y-3">
