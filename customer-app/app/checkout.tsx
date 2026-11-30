@@ -286,7 +286,7 @@ export default function CheckoutScreen() {
       const wDigits = wishNumber.replace(/\D/g, '');
       const wNum = wDigits.startsWith('961') ? wDigits : `961${wDigits}`;
       const wishMsg = encodeURIComponent(
-        `Hello! I just placed an order at *${storeName}* and paid via Wish 💜\n\n${itemsList}\n\nTotal: $${finalTotal.toFixed(2)}\nName: ${name.trim()}`
+        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}`
       );
       const buttons: any[] = [
         { text: 'Confirm Wish Payment 💜', onPress: () => { Linking.openURL(`whatsapp://send?phone=${wNum}&text=${wishMsg}`); router.replace('/(tabs)/orders'); } },
