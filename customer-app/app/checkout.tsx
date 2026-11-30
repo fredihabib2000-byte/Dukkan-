@@ -102,6 +102,7 @@ export default function CheckoutScreen() {
   const [pickerHour, setPickerHour] = useState(12);   // 1-12
   const [pickerMinute, setPickerMinute] = useState(0); // 0-59
   const [pickerIsPM, setPickerIsPM] = useState(true);
+  const [pickerDayOffset, setPickerDayOffset] = useState(0); // 0=today, 1=tomorrow, ...
   const [gpsLat, setGpsLat] = useState<number | null>(null);
   const [gpsLng, setGpsLng] = useState<number | null>(null);
   const [wishNumber, setWishNumber] = useState<string | null>(null);
@@ -650,6 +651,29 @@ export default function CheckoutScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* Date chips — today + next 6 days */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.datechipsRow}>
+              {Array.from({ length: 7 }, (_, i) => {
+                const d = new Date();
+                d.setDate(d.getDate() + i);
+                const isToday = i === 0;
+                const label = isToday
+                  ? 'Today'
+                  : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                return (
+                  <TouchableOpacity
+                    key={i}
+                    onPress={() => setPickerDayOffset(i)}
+                    style={[styles.datechip, pickerDayOffset === i && styles.datechipActive]}
+                  >
+                    <Text style={[styles.datechipText, pickerDayOffset === i && styles.datechipTextActive]}>
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
             <View style={styles.drumContainer}>
               <DrumRoll
                 items={hours12}
@@ -673,11 +697,31 @@ export default function CheckoutScreen() {
                 const h24 = pickerIsPM
                   ? (pickerHour === 12 ? 12 : pickerHour + 12)
                   : (pickerHour === 12 ? 0 : pickerHour);
+
                 if (h24 < 8 || h24 > 22) {
                   Alert.alert('Invalid time', 'Please choose between 8:00 AM and 10:00 PM');
                   return;
                 }
-                setScheduledTime(`${pickerHour}:${String(pickerMinute).padStart(2, '0')} ${pickerIsPM ? 'PM' : 'AM'}`);
+
+                // Validate not in the past (only for today)
+                if (pickerDayOffset === 0) {
+                  const now = new Date();
+                  const chosen = new Date();
+                  chosen.setHours(h24, pickerMinute, 0, 0);
+                  if (chosen <= now) {
+                    Alert.alert('Past time', 'Please choose a time in the future for today.');
+                    return;
+                  }
+                }
+
+                // Build date label
+                const targetDate = new Date();
+                targetDate.setDate(targetDate.getDate() + pickerDayOffset);
+                const dateLabel = pickerDayOffset === 0
+                  ? 'Today'
+                  : targetDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+
+                setScheduledTime(`${dateLabel} at ${pickerHour}:${String(pickerMinute).padStart(2, '0')} ${pickerIsPM ? 'PM' : 'AM'}`);
                 setShowTimePicker(false);
               }}
             >
@@ -755,6 +799,12 @@ const styles = StyleSheet.create({
     padding: 20, borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
   },
   modalTitle: { fontSize: 17, fontWeight: '800', color: '#111827' },
+
+  datechipsRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  datechip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5, borderColor: '#E5E7EB', backgroundColor: '#F9FAFB' },
+  datechipActive: { borderColor: '#16A34A', backgroundColor: '#F0FDF4' },
+  datechipText: { fontSize: 13, fontWeight: '600', color: '#6B7280' },
+  datechipTextActive: { color: '#16A34A' },
 
   drumContainer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 24, paddingHorizontal: 20, gap: 8 },
   drumCol: { alignItems: 'center' },
