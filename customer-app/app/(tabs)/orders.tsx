@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { Order, ORDER_STATUS_COLOR, ORDER_STATUS_LABEL } from '@/lib/types';
+import { OrderCardSkeleton } from '@/components/Skeleton';
 
 type Period = 'today' | 'week' | 'month' | '3months' | 'custom';
 
@@ -185,7 +186,9 @@ export default function OrdersScreen() {
       )}
 
       {loading ? (
-        <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />
+        <View style={styles.list}>
+          {[1,2,3,4].map(i => <OrderCardSkeleton key={i} />)}
+        </View>
       ) : (
         <FlatList
           data={orders}

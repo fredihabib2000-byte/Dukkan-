@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase';
 import { Store, Category, Product } from '@/lib/types';
 import { ProductCard } from '@/components/ProductCard';
 import { useCartStore } from '@/store/cart';
+import { ProductCardSkeleton, SkeletonBox } from '@/components/Skeleton';
 
 type Section = { title: string; catId: string; data: Product[][] };
 
@@ -45,7 +46,28 @@ export default function StoreScreen() {
   useEffect(() => { fetchData(); }, [fetchData]);
   const onRefresh = () => { setRefreshing(true); fetchData(); };
 
-  if (loading) return <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />;
+  if (loading) return (
+    <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
+      {/* Header skeleton */}
+      <SkeletonBox height={180} radius={0} />
+      <View style={{ padding: 16, gap: 8 }}>
+        <SkeletonBox width="50%" height={22} radius={8} />
+        <SkeletonBox width="35%" height={14} radius={6} />
+      </View>
+      {/* Category chips skeleton */}
+      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginBottom: 12 }}>
+        {[1,2,3,4].map(i => <SkeletonBox key={i} width={72} height={32} radius={16} />)}
+      </View>
+      {/* Product grid skeleton */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 12 }}>
+        {[1,2,3,4,5,6].map(i => (
+          <View key={i} style={{ width: '50%', padding: 4 }}>
+            <ProductCardSkeleton />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
   if (!store) return <View style={styles.center}><Text>Store not found</Text></View>;
 
   const filteredProducts = selectedCategory

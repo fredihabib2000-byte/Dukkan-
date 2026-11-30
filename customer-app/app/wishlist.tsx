@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { supabase } from '@/lib/supabase';
 import { useCartStore } from '@/store/cart';
+import { WishlistItemSkeleton } from '@/components/Skeleton';
 
 type WishlistItem = {
   id: string;
@@ -74,7 +75,9 @@ export default function WishlistScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />
+        <View style={{ padding: 16, gap: 12 }}>
+          {[1,2,3].map(i => <WishlistItemSkeleton key={i} />)}
+        </View>
       ) : items.length === 0 ? (
         <View style={styles.empty}>
           <Ionicons name="heart-outline" size={64} color="#D1FAE5" />

@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { Product } from '@/lib/types';
 import { useCartStore } from '@/store/cart';
+import { ProductDetailSkeleton } from '@/components/Skeleton';
 
 const { width } = Dimensions.get('window');
 
@@ -101,7 +102,7 @@ export default function ProductDetailScreen() {
     }
   };
 
-  if (loading) return <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />;
+  if (loading) return <ProductDetailSkeleton />;
   if (!product) return <View style={styles.center}><Text>Product not found</Text></View>;
 
   const img = product.images?.[0];

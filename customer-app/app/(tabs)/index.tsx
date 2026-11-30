@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '@/lib/supabase';
 import { Store } from '@/lib/types';
 import { StoreCard } from '@/components/StoreCard';
+import { StoreCardSkeleton } from '@/components/Skeleton';
 
 export default function HomeScreen() {
   const [stores, setStores] = useState<Store[]>([]);
@@ -61,7 +62,9 @@ export default function HomeScreen() {
 
       {/* Store list */}
       {loading ? (
-        <ActivityIndicator style={{ flex: 1 }} color="#16A34A" />
+        <View style={styles.list}>
+          {[1,2,3,4].map(i => <StoreCardSkeleton key={i} />)}
+        </View>
       ) : (
         <FlatList
           data={stores}
