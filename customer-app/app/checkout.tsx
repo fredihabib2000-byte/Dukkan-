@@ -271,8 +271,22 @@ export default function CheckoutScreen() {
     const discountLine = discountApplied > 0
       ? `\nDiscount (${discountPercent}% pts): -$${discountApplied.toFixed(2)}`
       : '';
+    const instructionLabels: Record<string, string> = {
+      door: 'Leave at door',
+      call: 'Call on arrival',
+      silent: 'Do not ring',
+    };
+    const otherSelected = instructions.filter(k => k !== 'write');
+    const instrLine = otherSelected.length > 0
+      ? `\n📋 ${otherSelected.map(k => instructionLabels[k] ?? k).join(' · ')}`
+      : '';
+    const notesLine = notes.trim() ? `\n📝 ${notes.trim()}` : '';
+    const scheduledLine = deliveryMode === 'schedule' && scheduledTime
+      ? `\n⏰ Scheduled: ${scheduledTime}`
+      : '';
+
     const storeMsg = encodeURIComponent(
-      `🛒 *New Order — ${storeName}*\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}\n💳 ${paymentMethod === 'wish' ? 'Wish' : 'Cash on Delivery'}`
+      `🛒 *New Order — ${storeName}*\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}\n💳 ${paymentMethod === 'wish' ? 'Wish' : 'Cash on Delivery'}${scheduledLine}${instrLine}${notesLine}`
     );
 
     const toStore = () => {
@@ -286,7 +300,7 @@ export default function CheckoutScreen() {
       const wDigits = wishNumber.replace(/\D/g, '');
       const wNum = wDigits.startsWith('961') ? wDigits : `961${wDigits}`;
       const wishMsg = encodeURIComponent(
-        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}`
+        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}${scheduledLine}${instrLine}${notesLine}`
       );
       const buttons: any[] = [
         { text: 'Confirm Wish Payment 💜', onPress: () => { Linking.openURL(`whatsapp://send?phone=${wNum}&text=${wishMsg}`); router.replace('/(tabs)/orders'); } },

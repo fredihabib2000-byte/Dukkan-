@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  ActivityIndicator, Alert, Image, FlatList, Dimensions,
+  ActivityIndicator, Alert, Image, FlatList, Dimensions, Share,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -83,13 +83,15 @@ export default function ProductDetailScreen() {
             </View>
           )}
           {/* Floating buttons */}
-          <TouchableOpacity style={[styles.floatBtn, { left: 14 }]} onPress={() => router.back()}>
+          <TouchableOpacity style={[styles.floatBtn, { left: 14 }]} onPress={() => router.back()} activeOpacity={0.7}>
             <Ionicons name="close" size={20} color="#374151" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.floatBtn, { right: 56 }]}>
+          <TouchableOpacity style={[styles.floatBtn, { right: 56 }]} onPress={() => {
+            if (product) Share.share({ message: `${product.name} — $${product.price.toFixed(2)}${product.description ? '\n' + product.description : ''}` });
+          }} activeOpacity={0.7}>
             <Ionicons name="share-social-outline" size={20} color="#374151" />
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.floatBtn, { right: 14 }]}>
+          <TouchableOpacity style={[styles.floatBtn, { right: 14 }]} activeOpacity={0.7}>
             <Ionicons name="heart-outline" size={20} color="#374151" />
           </TouchableOpacity>
         </View>
@@ -227,9 +229,10 @@ const styles = StyleSheet.create({
   imagePlaceholder: { justifyContent: 'center', alignItems: 'center' },
   floatBtn: {
     position: 'absolute', top: 52,
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff',
+    width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff',
     justifyContent: 'center', alignItems: 'center',
-    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, elevation: 3,
+    shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, elevation: 10,
+    zIndex: 100,
   },
 
   infoCard: { padding: 20, borderTopWidth: 1, borderTopColor: '#F3F4F6' },
