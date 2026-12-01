@@ -46,7 +46,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Shop',
+          title: 'D market',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'storefront' : 'storefront-outline'} size={24} color={color} />
           ),

@@ -40,7 +40,7 @@ export default function SignupScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={styles.header}>
-        <Text style={styles.logo}>🛒 Dukkan</Text>
+        <Text style={styles.logo}>🛒 D market</Text>
       </View>
 
       <View style={styles.form}>
