@@ -68,12 +68,13 @@ export default function RootLayout() {
         <Animated.View style={[splash.container, { opacity: splashOpacity }]} pointerEvents="none">
           <View style={splash.content}>
             <Text style={splash.logo}>🛒</Text>
-            <Text style={splash.appName}>Dukkan</Text>
+            <Text style={splash.appName}>D Market</Text>
             <Text style={splash.tagline}>Fresh. Fast. Local.</Text>
           </View>
           <View style={splash.footer}>
             <Text style={splash.poweredBy}>Powered by</Text>
             <Text style={splash.freddy}>Freddy Habib</Text>
+            <Text style={splash.phone}>📞 71 925 840</Text>
           </View>
         </Animated.View>
       )}
@@ -96,5 +97,6 @@ const splash = StyleSheet.create({
   footer: { paddingBottom: 48, alignItems: 'center', gap: 2 },
   poweredBy: { fontSize: 12, color: 'rgba(255,255,255,0.6)', fontWeight: '500' },
   freddy: { fontSize: 18, color: '#fff', fontWeight: '800', letterSpacing: 0.5 },
+  phone: { fontSize: 14, color: 'rgba(255,255,255,0.85)', fontWeight: '600', letterSpacing: 1 },
 });
-// Build 20261201
+// Build 20261202

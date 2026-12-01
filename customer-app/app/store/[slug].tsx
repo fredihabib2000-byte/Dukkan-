@@ -222,11 +222,6 @@ export default function StoreScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Always-visible back button */}
-      <TouchableOpacity style={styles.backBtn} onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)')}>
-        <Ionicons name="chevron-back" size={22} color="#111827" />
-      </TouchableOpacity>
-
       {/* Always-visible cart button */}
       {cartCount > 0 && (
         <TouchableOpacity style={styles.cartBtn} onPress={() => router.push('/(tabs)/cart')}>
