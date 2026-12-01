@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router';
 
 export default function HomeScreen() {
-  return <Redirect href="/store/d-market" />;
+  return <Redirect href="/(tabs)/store/d-market" />;
 }

@@ -59,8 +59,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="store/[slug]" options={{ headerShown: false }} />
-        <Stack.Screen name="product/[id]" options={{ headerShown: true, title: '' }} />
+<Stack.Screen name="product/[id]" options={{ headerShown: true, title: '' }} />
         <Stack.Screen name="cart" options={{ headerShown: true, title: 'My Cart', presentation: 'modal' }} />
         <Stack.Screen name="order/[id]" options={{ headerShown: true, title: 'Order Details' }} />
       </Stack>

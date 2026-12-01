@@ -125,8 +125,9 @@ export default function TabsLayout() {
       <Tabs.Screen name="wishlist" options={{ title: 'Wishlist' }} />
       <Tabs.Screen name="cart"     options={{ title: 'Cart'    }} />
       <Tabs.Screen name="loyalty"  options={{ title: 'Loyalty' }} />
-      <Tabs.Screen name="orders"   options={{ href: null }}       />
-      <Tabs.Screen name="checkout" options={{ href: null }}       />
+      <Tabs.Screen name="orders"        options={{ href: null }} />
+      <Tabs.Screen name="checkout"      options={{ href: null }} />
+      <Tabs.Screen name="store/[slug]"  options={{ href: null }} />
       <Tabs.Screen name="profile"  options={{ title: 'Account' }} />
     </Tabs>
   );

@@ -224,7 +224,7 @@ export default function ProductDetailScreen() {
               <Text style={styles.similarTitle}>Similar Items</Text>
               <TouchableOpacity
                 style={styles.arrowBtn}
-                onPress={() => storeSlug && product?.category_id && router.push(`/store/${storeSlug}?category=${product.category_id}`)}
+                onPress={() => storeSlug && product?.category_id && router.push(`/(tabs)/store/${storeSlug}?category=${product.category_id}`)}
               >
                 <Ionicons name="arrow-forward" size={18} color="#374151" />
               </TouchableOpacity>
