@@ -17,15 +17,17 @@ export default function ProductDetailScreen() {
   const [product, setProduct] = useState<Product | null>(null);
   const [similar, setSimilar] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [quantity, setQuantity] = useState(1);
   const [storeId, setStoreIdLocal] = useState<string>('');
   const [storeSlug, setStoreSlug] = useState<string>('');
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
 
-  const { addItem, items, storeId: cartStoreId } = useCartStore();
+  const { addItem, updateQuantity, items, storeId: cartStoreId } = useCartStore();
   const cartItem = items.find((i) => i.product.id === id);
   const inCart = !!cartItem;
+
+  // quantity = total to have in cart (not "how many to add more")
+  const [quantity, setQuantity] = useState(cartItem?.quantity ?? 1);
   const isOutOfStock = (p: Product) => p.track_inventory && p.stock_quantity === 0;
   const isLowStock = (p: Product) => p.track_inventory && p.stock_quantity != null && p.stock_quantity > 0 && p.stock_quantity <= 10;
 
@@ -97,11 +99,22 @@ export default function ProductDetailScreen() {
         'Your cart has items from another store. Clear cart and add this item?',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: 'Clear & Add', style: 'destructive', onPress: () => { addItem(product, storeId); router.back(); } },
+          {
+            text: 'Clear & Add', style: 'destructive', onPress: () => {
+              addItem(product, storeId); // clears other store + adds 1
+              if (quantity > 1) updateQuantity(product.id, quantity);
+              router.back();
+            }
+          },
         ]
       );
     } else {
-      for (let i = 0; i < quantity; i++) addItem(product, storeId);
+      if (cartItem) {
+        updateQuantity(product.id, quantity); // set exact total
+      } else {
+        addItem(product, storeId);
+        if (quantity > 1) updateQuantity(product.id, quantity);
+      }
       router.back();
     }
   };
@@ -111,9 +124,10 @@ export default function ProductDetailScreen() {
 
   const img = product.images?.[0];
   const hasDiscount = !!product.discount_percent;
-  const maxAddable = product.track_inventory && product.stock_quantity != null
-    ? Math.max(0, product.stock_quantity - (cartItem?.quantity ?? 0))
-    : Infinity;
+  const maxQty = product.track_inventory && product.stock_quantity != null
+    ? product.stock_quantity
+    : 9999;
+  const atMax = quantity >= maxQty;
 
   return (
     <View style={styles.container}>
@@ -236,22 +250,32 @@ export default function ProductDetailScreen() {
         ) : (
           <>
             <View style={styles.qtyRow}>
-              <TouchableOpacity style={styles.qtyBtn} onPress={() => setQuantity(Math.max(1, quantity - 1))}>
+              <TouchableOpacity
+                style={[styles.qtyBtn, quantity <= 1 && { opacity: 0.35 }]}
+                onPress={() => setQuantity(q => Math.max(1, q - 1))}
+                disabled={quantity <= 1}
+              >
                 <Ionicons name="remove" size={20} color="#374151" />
               </TouchableOpacity>
               <Text style={styles.qty}>{quantity}</Text>
               <TouchableOpacity
-                style={[styles.qtyBtn, styles.qtyBtnAdd, quantity >= maxAddable && { opacity: 0.3 }]}
-                onPress={() => { if (quantity < maxAddable) setQuantity(quantity + 1); }}
-                disabled={quantity >= maxAddable}
+                style={[styles.qtyBtn, styles.qtyBtnAdd, atMax && { opacity: 0.3 }]}
+                onPress={() => { if (!atMax) setQuantity(q => Math.min(q + 1, maxQty)); }}
+                disabled={atMax}
               >
                 <Ionicons name="add" size={20} color="#fff" />
               </TouchableOpacity>
             </View>
-            <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
-              <Text style={styles.addBtnText}>{inCart ? 'Add More' : 'Add'}</Text>
-              <Text style={styles.addBtnPrice}>${(product.price * quantity).toFixed(2)}</Text>
-            </TouchableOpacity>
+            {atMax ? (
+              <View style={[styles.addBtn, styles.addBtnDisabled, { flex: 1 }]}>
+                <Text style={[styles.addBtnText, { color: '#9CA3AF' }]}>Max stock reached</Text>
+              </View>
+            ) : (
+              <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
+                <Text style={styles.addBtnText}>{inCart ? 'Update Cart' : 'Add to Cart'}</Text>
+                <Text style={styles.addBtnPrice}>${(product.price * quantity).toFixed(2)}</Text>
+              </TouchableOpacity>
+            )}
           </>
         )}
       </View>
