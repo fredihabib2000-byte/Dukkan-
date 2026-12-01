@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View, Text, StyleSheet, FlatList, SectionList,
   TouchableOpacity, ActivityIndicator, RefreshControl,
@@ -12,6 +12,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { useCartStore } from '@/store/cart';
 import { ProductCardSkeleton, SkeletonBox } from '@/components/Skeleton';
 
+const PAGE_SIZE = 40;
 type Section = { title: string; catId: string; data: Product[][] };
 
 export default function StoreScreen() {
@@ -21,30 +22,77 @@ export default function StoreScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(initCategory ?? null);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [offset, setOffset] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const cartCount = useCartStore(s => s.itemCount());
+  const storeRef = useRef<Store | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchData = useCallback(async () => {
-    const { data: storeData } = await supabase.from('stores').select('*').eq('slug', slug).single();
-    if (!storeData) { setLoading(false); return; }
-    setStore(storeData);
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => setDebouncedSearch(search), 350);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [search]);
+
+  const fetchProducts = useCallback(async (
+    storeId: string,
+    catId: string | null,
+    s: string,
+    off: number,
+    append = false,
+  ) => {
+    let q = supabase.from('products')
+      .select('*', { count: 'exact' })
+      .eq('store_id', storeId)
+      .eq('is_available', true)
+      .order('sort_order')
+      .range(off, off + PAGE_SIZE - 1);
+    if (catId) q = q.eq('category_id', catId);
+    if (s) q = q.ilike('name', `%${s}%`);
+    const { data, count } = await q;
+    const prods = (data ?? []) as Product[];
+    setProducts(prev => append ? [...prev, ...prods] : prods);
+    setHasMore((off + PAGE_SIZE) < (count ?? 0));
+    setOffset(off + PAGE_SIZE);
+  }, []);
+
+  const fetchData = useCallback(async (resetProds = true) => {
+    if (!slug) return;
+    if (resetProds) setLoading(true);
+
+    let currentStore = storeRef.current;
+    if (!currentStore) {
+      const { data: storeData } = await supabase.from('stores').select('*').eq('slug', slug).single();
+      if (!storeData) { setLoading(false); return; }
+      setStore(storeData);
+      storeRef.current = storeData;
+      currentStore = storeData;
+    }
+    if (!currentStore) { setLoading(false); return; }
 
     const { data: cats } = await supabase
-      .from('categories').select('*').eq('store_id', storeData.id).eq('is_active', true).order('sort_order');
+      .from('categories').select('*').eq('store_id', currentStore.id).eq('is_active', true).order('sort_order');
     if (cats) setCategories(cats);
 
-    let query = supabase.from('products').select('*').eq('store_id', storeData.id).eq('is_available', true).order('sort_order');
-    if (search) query = query.ilike('name', `%${search}%`);
-    const { data: prods } = await query;
-    if (prods) setProducts(prods);
-
+    await fetchProducts(currentStore.id, selectedCategory, debouncedSearch, 0, false);
     setLoading(false);
     setRefreshing(false);
-  }, [slug, search]);
+  }, [slug, selectedCategory, debouncedSearch, fetchProducts]);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-  const onRefresh = () => { setRefreshing(true); fetchData(); };
+  useEffect(() => { fetchData(true); }, [fetchData]);
+
+  const onRefresh = () => { setRefreshing(true); storeRef.current = null; fetchData(true); };
+
+  const loadMore = async () => {
+    if (!storeRef.current || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    await fetchProducts(storeRef.current.id, selectedCategory, debouncedSearch, offset, true);
+    setLoadingMore(false);
+  };
 
   if (loading) return (
     <View style={{ flex: 1, backgroundColor: '#F9FAFB' }}>
@@ -70,9 +118,7 @@ export default function StoreScreen() {
   );
   if (!store) return <View style={styles.center}><Text>Store not found</Text></View>;
 
-  const filteredProducts = selectedCategory
-    ? products.filter(p => p.category_id === selectedCategory)
-    : products;
+  const filteredProducts = products;
 
   const pairProducts = (prods: Product[]): Product[][] => {
     const pairs: Product[][] = [];
@@ -153,7 +199,7 @@ export default function StoreScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
             <TouchableOpacity
               style={[styles.tab, !selectedCategory && styles.tabActive]}
-              onPress={() => setSelectedCategory(null)}
+              onPress={() => { setProducts([]); setOffset(0); setSelectedCategory(null); }}
             >
               <Text style={[styles.tabText, !selectedCategory && styles.tabTextActive]}>All</Text>
               {!selectedCategory && <View style={styles.tabUnderline} />}
@@ -162,7 +208,7 @@ export default function StoreScreen() {
               <TouchableOpacity
                 key={cat.id}
                 style={[styles.tab, selectedCategory === cat.id && styles.tabActive]}
-                onPress={() => setSelectedCategory(selectedCategory === cat.id ? null : cat.id)}
+                onPress={() => { setProducts([]); setOffset(0); setSelectedCategory(selectedCategory === cat.id ? null : cat.id); }}
               >
                 <Text style={[styles.tabText, selectedCategory === cat.id && styles.tabTextActive]}>{cat.name}</Text>
                 {selectedCategory === cat.id && <View style={styles.tabUnderline} />}
@@ -195,11 +241,13 @@ export default function StoreScreen() {
         ListHeaderComponent={ListHeader}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#16A34A" />}
         stickySectionHeadersEnabled={false}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.3}
         renderSectionHeader={({ section }) =>
           section.title ? (
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>{section.title}</Text>
-              <TouchableOpacity onPress={() => setSelectedCategory(section.catId)} style={styles.seeAllBtn}>
+              <TouchableOpacity onPress={() => { setProducts([]); setOffset(0); setSelectedCategory(section.catId); }} style={styles.seeAllBtn}>
                 <Text style={styles.seeAllText}>See all</Text>
                 <Ionicons name="arrow-forward" size={14} color="#16A34A" />
               </TouchableOpacity>
@@ -221,6 +269,11 @@ export default function StoreScreen() {
           </View>
         )}
         contentContainerStyle={styles.list}
+        ListFooterComponent={
+          loadingMore ? (
+            <ActivityIndicator color="#16A34A" style={{ marginVertical: 16 }} />
+          ) : null
+        }
         ListEmptyComponent={
           <View style={styles.center}>
             <Ionicons name="cube-outline" size={48} color="#D1FAE5" />

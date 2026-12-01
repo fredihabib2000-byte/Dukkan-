@@ -1,9 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/hooks/useStore';
 import { Product, Category } from '@/lib/types';
 import { ProductModal } from '@/components/ProductModal';
+
+const PAGE_SIZE = 50;
 
 export default function ProductsPage() {
   const { store } = useStore();
@@ -13,19 +15,44 @@ export default function ProductsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchProducts = async () => {
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+
+  const fetchProducts = useCallback(async (p = page, s = debouncedSearch) => {
     if (!store) return;
+    setLoading(true);
+    const from = (p - 1) * PAGE_SIZE;
+    const to = from + PAGE_SIZE - 1;
+    let q = supabase.from('products')
+      .select('*', { count: 'exact' })
+      .eq('store_id', store.id)
+      .order('created_at', { ascending: false })
+      .range(from, to);
+    if (s) q = q.ilike('name', `%${s}%`);
     const [prodRes, catRes] = await Promise.all([
-      supabase.from('products').select('*').eq('store_id', store.id).order('created_at', { ascending: false }),
+      q,
       supabase.from('categories').select('*').eq('store_id', store.id).eq('is_active', true).order('sort_order'),
     ]);
     setProducts((prodRes.data ?? []) as Product[]);
+    setTotalCount(prodRes.count ?? 0);
     setCategories((catRes.data ?? []) as Category[]);
     setLoading(false);
-  };
+  }, [store, page, debouncedSearch]);
 
-  useEffect(() => { fetchProducts(); }, [store]);
+  useEffect(() => { fetchProducts(); }, [fetchProducts]);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 350);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  }, [search]);
 
   const handleSave = async (data: Partial<Product>) => {
     if (!store) return;
@@ -34,7 +61,7 @@ export default function ProductsPage() {
     } else {
       await supabase.from('products').insert({ ...data, store_id: store.id });
     }
-    fetchProducts();
+    fetchProducts(page, debouncedSearch);
     setModalOpen(false);
     setEditing(null);
   };
@@ -47,11 +74,11 @@ export default function ProductsPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this product?')) return;
     await supabase.from('products').delete().eq('id', id);
-    setProducts(prev => prev.filter(p => p.id !== id));
+    fetchProducts(page, debouncedSearch);
   };
 
   const catName = (id: string | null) => categories.find(c => c.id === id)?.name ?? '—';
-  const filtered = products.filter(p => !search || p.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = products;
 
   return (
     <div className="p-8">
@@ -167,6 +194,34 @@ export default function ProductsPage() {
               </tbody>
             </table>
           )}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalCount > PAGE_SIZE && (
+        <div className="flex items-center justify-between mt-4 px-2">
+          <p className="text-sm text-gray-500">
+            Showing {((page - 1) * PAGE_SIZE) + 1}–{Math.min(page * PAGE_SIZE, totalCount)} of <span className="font-semibold text-gray-800">{totalCount.toLocaleString()}</span> products
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              ← Prev
+            </button>
+            <span className="text-sm font-semibold text-gray-700 px-2">
+              {page} / {totalPages}
+            </span>
+            <button
+              onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Next →
+            </button>
+          </div>
         </div>
       )}
 
