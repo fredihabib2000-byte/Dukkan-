@@ -1,6 +1,6 @@
 'use client';
-import { useState, FormEvent, useRef } from 'react';
-import { Product, Category } from '@/lib/types';
+import { useState, FormEvent, useRef, useEffect } from 'react';
+import { Product, Category, Supplier } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 
 type Props = {
@@ -12,6 +12,13 @@ type Props = {
 };
 
 export function ProductModal({ product, categories, onSave, onClose, storeId }: Props) {
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+
+  useEffect(() => {
+    supabase.from('suppliers').select('id, name').eq('store_id', storeId).order('name')
+      .then(({ data }) => setSuppliers((data ?? []) as Supplier[]));
+  }, [storeId]);
+
   const [form, setForm] = useState({
     name: product?.name ?? '',
     description: product?.description ?? '',
@@ -147,8 +154,10 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
           </div>
 
           <Field label="Supplier">
-            <input value={form.supplier} onChange={e => set('supplier', e.target.value)}
-              className={input} placeholder="e.g. Nestlé, Local Market…" />
+            <select value={form.supplier} onChange={e => set('supplier', e.target.value)} className={input}>
+              <option value="">No supplier</option>
+              {suppliers.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
+            </select>
           </Field>
 
           <Field label="Discount %">

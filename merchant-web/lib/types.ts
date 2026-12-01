@@ -25,6 +25,16 @@ export type Category = {
   is_active: boolean;
 };
 
+export type Supplier = {
+  id: string;
+  store_id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
 export type Product = {
   id: string;
   store_id: string;

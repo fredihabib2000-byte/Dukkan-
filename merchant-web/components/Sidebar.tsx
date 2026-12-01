@@ -9,6 +9,7 @@ const NAV = [
   { href: '/dashboard/orders',     icon: '📦', label: 'Orders' },
   { href: '/dashboard/products',   icon: '🏷️', label: 'Products' },
   { href: '/dashboard/categories', icon: '📂', label: 'Categories' },
+  { href: '/dashboard/suppliers',  icon: '🏭', label: 'Suppliers' },
   { href: '/dashboard/points',     icon: '⭐', label: 'Points' },
   { href: '/dashboard/wishlist',   icon: '♡', label: 'Wishlist' },
   { href: '/dashboard/reports',    icon: '📈', label: 'Reports' },
