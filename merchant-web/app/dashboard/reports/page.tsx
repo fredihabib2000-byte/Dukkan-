@@ -57,6 +57,11 @@ function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function SortIcon({ k, sortKey, sortAsc }: { k: SortKey; sortKey: SortKey; sortAsc: boolean }) {
+  if (sortKey !== k) return <span className="text-gray-300 ml-1">↕</span>;
+  return sortAsc ? <span className="text-brand-600 ml-1">↑</span> : <span className="text-brand-600 ml-1">↓</span>;
+}
+
 export default function ReportsPage() {
   const router = useRouter();
   const { store, loading: storeLoading } = useStore();
@@ -108,11 +113,6 @@ export default function ReportsPage() {
     if (sortKey === key) setSortAsc(a => !a);
     else { setSortKey(key); setSortAsc(false); }
   };
-
-  const SortIcon = ({ k }: { k: SortKey }) =>
-    sortKey !== k ? <span className="text-gray-300 ml-1">↕</span>
-    : sortAsc     ? <span className="text-brand-600 ml-1">↑</span>
-                  : <span className="text-brand-600 ml-1">↓</span>;
 
   const filtered = rows
     .filter(r =>
@@ -295,19 +295,19 @@ export default function ReportsPage() {
                 <th className="text-left px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide">Customer</th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide cursor-pointer select-none hover:text-gray-600"
                     onClick={() => toggleSort('order_count')}>
-                  Orders <SortIcon k="order_count" />
+                  Orders <SortIcon k="order_count" sortKey={sortKey} sortAsc={sortAsc} />
                 </th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide cursor-pointer select-none hover:text-gray-600"
                     onClick={() => toggleSort('total_spent')}>
-                  Total Spent <SortIcon k="total_spent" />
+                  Total Spent <SortIcon k="total_spent" sortKey={sortKey} sortAsc={sortAsc} />
                 </th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide cursor-pointer select-none hover:text-gray-600"
                     onClick={() => toggleSort('points_balance')}>
-                  Points <SortIcon k="points_balance" />
+                  Points <SortIcon k="points_balance" sortKey={sortKey} sortAsc={sortAsc} />
                 </th>
                 <th className="text-right px-5 py-3 text-xs font-semibold text-gray-400 uppercase tracking-wide cursor-pointer select-none hover:text-gray-600"
                     onClick={() => toggleSort('last_order_at')}>
-                  Last Order <SortIcon k="last_order_at" />
+                  Last Order <SortIcon k="last_order_at" sortKey={sortKey} sortAsc={sortAsc} />
                 </th>
               </tr>
             </thead>
@@ -348,7 +348,8 @@ export default function ReportsPage() {
                     {new Date(row.last_order_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' })}
                   </td>
                 </tr>
-              ))}
+              );
+            })}
             </tbody>
           </table>
         </div>

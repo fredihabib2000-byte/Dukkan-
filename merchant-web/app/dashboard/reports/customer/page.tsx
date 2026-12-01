@@ -43,10 +43,10 @@ export default function CustomerDetailPage() {
   const router = useRouter();
   const { store } = useStore();
 
-  const phone    = params.get('phone') ?? '';
-  const name     = params.get('name') ?? phone;
-  const fromDate = params.get('from') ?? '';
-  const toDate   = params.get('to') ?? '';
+  const phone    = params?.get('phone') ?? '';
+  const name     = params?.get('name') ?? phone;
+  const fromDate = params?.get('from') ?? '';
+  const toDate   = params?.get('to') ?? '';
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
