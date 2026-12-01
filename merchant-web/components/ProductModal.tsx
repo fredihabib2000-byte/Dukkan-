@@ -26,6 +26,7 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
     is_featured: product?.is_featured ?? false,
     stock_quantity: product?.stock_quantity?.toString() ?? '',
     track_inventory: product?.track_inventory ?? false,
+    supplier: product?.supplier ?? '',
   });
 
   const [images, setImages] = useState<string[]>(product?.images ?? []);
@@ -70,6 +71,7 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
       is_featured: form.is_featured,
       track_inventory: form.track_inventory,
       stock_quantity: form.track_inventory && form.stock_quantity !== '' ? parseInt(form.stock_quantity) : null,
+      supplier: form.supplier || null,
       images,
     });
   };
@@ -143,6 +145,11 @@ export function ProductModal({ product, categories, onSave, onClose, storeId }: 
               </select>
             </Field>
           </div>
+
+          <Field label="Supplier">
+            <input value={form.supplier} onChange={e => set('supplier', e.target.value)}
+              className={input} placeholder="e.g. Nestlé, Local Market…" />
+          </Field>
 
           <Field label="Discount %">
             <input type="number" min="0" max="99" value={form.discount_percent} onChange={e => set('discount_percent', e.target.value)}

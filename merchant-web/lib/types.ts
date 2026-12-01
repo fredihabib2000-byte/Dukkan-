@@ -41,6 +41,7 @@ export type Product = {
   is_featured: boolean;
   stock_quantity: number | null;
   track_inventory: boolean;
+  supplier: string | null;
   images: string[];
   created_at: string;
 };

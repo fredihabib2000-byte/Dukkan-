@@ -18,11 +18,16 @@ export default function ProductsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [filterCategory, setFilterCategory] = useState('');
+  const [filterSupplier, setFilterSupplier] = useState('');
+  const [suppliers, setSuppliers] = useState<string[]>([]);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
 
-  const fetchProducts = useCallback(async (p = page, s = debouncedSearch) => {
+  const fetchProducts = useCallback(async (
+    p = page, s = debouncedSearch, catId = filterCategory, sup = filterSupplier,
+  ) => {
     if (!store) return;
     setLoading(true);
     const from = (p - 1) * PAGE_SIZE;
@@ -33,15 +38,21 @@ export default function ProductsPage() {
       .order('created_at', { ascending: false })
       .range(from, to);
     if (s) q = q.ilike('name', `%${s}%`);
-    const [prodRes, catRes] = await Promise.all([
+    if (catId) q = q.eq('category_id', catId);
+    if (sup) q = q.eq('supplier', sup);
+    const [prodRes, catRes, supRes] = await Promise.all([
       q,
       supabase.from('categories').select('*').eq('store_id', store.id).eq('is_active', true).order('sort_order'),
+      supabase.from('products').select('supplier').eq('store_id', store.id).not('supplier', 'is', null),
     ]);
     setProducts((prodRes.data ?? []) as Product[]);
     setTotalCount(prodRes.count ?? 0);
     setCategories((catRes.data ?? []) as Category[]);
+    const supList = (supRes.data ?? []).map((r: any) => r.supplier as string).filter(Boolean);
+    const uniqueSuppliers = Array.from(new Set(supList)).sort();
+    setSuppliers(uniqueSuppliers);
     setLoading(false);
-  }, [store, page, debouncedSearch]);
+  }, [store, page, debouncedSearch, filterCategory, filterSupplier]);
 
   useEffect(() => { fetchProducts(); }, [fetchProducts]);
 
@@ -61,7 +72,7 @@ export default function ProductsPage() {
     } else {
       await supabase.from('products').insert({ ...data, store_id: store.id });
     }
-    fetchProducts(page, debouncedSearch);
+    fetchProducts(page, debouncedSearch, filterCategory, filterSupplier);
     setModalOpen(false);
     setEditing(null);
   };
@@ -74,7 +85,7 @@ export default function ProductsPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this product?')) return;
     await supabase.from('products').delete().eq('id', id);
-    fetchProducts(page, debouncedSearch);
+    fetchProducts(page, debouncedSearch, filterCategory, filterSupplier);
   };
 
   const [stockEdit, setStockEdit] = useState<{ id: string; value: string } | null>(null);
@@ -100,10 +111,12 @@ export default function ProductsPage() {
       .update({ track_inventory: true, stock_quantity: 0 })
       .eq('store_id', store.id)
       .eq('track_inventory', false);
-    fetchProducts(page, debouncedSearch);
+    fetchProducts(page, debouncedSearch, filterCategory, filterSupplier);
     setBulkLoading(false);
   };
 
+  const resetFilters = () => { setFilterCategory(''); setFilterSupplier(''); setPage(1); };
+  const hasFilters = !!(filterCategory || filterSupplier);
   const catName = (id: string | null) => categories.find(c => c.id === id)?.name ?? '—';
 
   return (
@@ -124,15 +137,39 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      {/* Search */}
-      <div className="relative mb-6">
-        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
-        <input
-          className="w-full border border-gray-200 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white"
-          placeholder="Search products…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
+      {/* Search + Filters */}
+      <div className="flex gap-3 mb-6 flex-wrap">
+        <div className="relative flex-1 min-w-48">
+          <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">🔍</span>
+          <input
+            className="w-full border border-gray-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 bg-white"
+            placeholder="Search products…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
+        </div>
+        <select
+          value={filterCategory}
+          onChange={e => { setFilterCategory(e.target.value); setPage(1); }}
+          className="border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-700"
+        >
+          <option value="">All categories</option>
+          {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+        <select
+          value={filterSupplier}
+          onChange={e => { setFilterSupplier(e.target.value); setPage(1); }}
+          className="border border-gray-200 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 text-gray-700"
+        >
+          <option value="">All suppliers</option>
+          {suppliers.map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+        {hasFilters && (
+          <button onClick={resetFilters}
+            className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 transition">
+            ✕ Clear filters
+          </button>
+        )}
       </div>
 
       {loading ? (
@@ -147,6 +184,7 @@ export default function ProductsPage() {
                 <tr>
                   <th className="px-6 py-3 text-left">Product</th>
                   <th className="px-6 py-3 text-left">Category</th>
+                  <th className="px-6 py-3 text-left">Supplier</th>
                   <th className="px-6 py-3 text-right">Price</th>
                   <th className="px-6 py-3 text-center">Discount</th>
                   <th className="px-6 py-3 text-center">Stock</th>
@@ -171,6 +209,7 @@ export default function ProductsPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-gray-500">{catName(product.category_id)}</td>
+                    <td className="px-6 py-4 text-gray-400 text-xs">{product.supplier ?? '—'}</td>
                     <td className="px-6 py-4 text-right">
                       <div className="font-bold">${Number(product.price).toFixed(2)}</div>
                       {product.compare_at_price && (

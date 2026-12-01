@@ -43,6 +43,7 @@ export type Product = {
   is_featured: boolean;
   stock_quantity: number | null;
   track_inventory: boolean;
+  supplier: string | null;
 };
 
 export type Order = {
