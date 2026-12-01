@@ -165,6 +165,7 @@ export default function DashboardPage() {
 
   const today = new Date();
   const todayLabel = fmt(today);
+  const isEvening = today.getHours() >= 17; // 5pm+
 
   if (loading) return <div className="p-8 text-gray-400">Loading…</div>;
 
@@ -177,10 +178,15 @@ export default function DashboardPage() {
       </div>
 
       {/* Today date banner + EOD button */}
-      <div className="mb-6 bg-gray-900 text-white rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
+      <div className={`mb-6 rounded-2xl px-6 py-5 flex items-center justify-between gap-4 ${
+        eodTime ? 'bg-gray-900' : isEvening ? 'bg-orange-950' : 'bg-gray-900'
+      }`}>
         <div>
           <p className="text-gray-400 text-xs font-semibold uppercase tracking-widest">Today</p>
-          <p className="text-xl font-extrabold mt-0.5">{todayLabel}</p>
+          <p className="text-xl font-extrabold mt-0.5 text-white">{todayLabel}</p>
+          {!eodTime && isEvening && (
+            <p className="text-orange-300 text-xs mt-1 font-semibold">⚠️ Don't forget to close the day!</p>
+          )}
         </div>
         {eodTime ? (
           <div className="bg-white/10 rounded-xl px-4 py-2.5 text-center flex-shrink-0">
@@ -190,7 +196,11 @@ export default function DashboardPage() {
         ) : (
           <button
             onClick={handleEOD}
-            className="flex-shrink-0 bg-white text-gray-900 hover:bg-gray-100 font-bold px-5 py-2.5 rounded-xl text-sm transition"
+            className={`flex-shrink-0 font-bold px-6 py-3 rounded-xl text-sm transition ${
+              isEvening
+                ? 'bg-orange-400 hover:bg-orange-300 text-gray-900 animate-pulse shadow-lg shadow-orange-900/50'
+                : 'bg-white text-gray-900 hover:bg-gray-100'
+            }`}
           >
             🌙 End of Day
           </button>
