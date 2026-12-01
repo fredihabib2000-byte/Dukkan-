@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useState, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState, useCallback, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/hooks/useStore';
 
@@ -63,14 +63,15 @@ function SortIcon({ k, sortKey, sortAsc }: { k: SortKey; sortKey: SortKey; sortA
   return sortAsc ? <span className="text-brand-600 ml-1">↑</span> : <span className="text-brand-600 ml-1">↓</span>;
 }
 
-export default function ReportsPage() {
+function ReportsPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { store, loading: storeLoading } = useStore();
   const [rows, setRows] = useState<CustomerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [period, setPeriod] = useState<Period>('all');
+  const [period, setPeriod] = useState<Period>((searchParams.get('period') as Period) ?? 'all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState(todayStr());
   const [sortKey, setSortKey] = useState<SortKey>('total_spent');
@@ -363,5 +364,13 @@ export default function ReportsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ReportsPage() {
+  return (
+    <Suspense>
+      <ReportsPageInner />
+    </Suspense>
   );
 }

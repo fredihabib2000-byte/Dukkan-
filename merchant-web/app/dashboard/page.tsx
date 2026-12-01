@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useStore } from '@/hooks/useStore';
 import { ORDER_STATUS_LABEL, STATUS_COLOR, type Order } from '@/lib/types';
@@ -96,8 +97,8 @@ export default function DashboardPage() {
   const [licenseExpiresAt, setLicenseExpiresAt]     = useState<string | null>(null);
   const [licenseActivatedAt, setLicenseActivatedAt] = useState<string | null>(null);
 
-  // End of Day modal
-  const [eodOpen, setEodOpen] = useState(false);
+  const router = useRouter();
+  const [eodTime, setEodTime] = useState<string | null>(null);
 
   useEffect(() => {
     if (!store) return;
@@ -142,39 +143,65 @@ export default function DashboardPage() {
       setTodayRevenue(tRev);
       setTodayDelivered(todays.filter(o => o.status === 'delivered').length);
 
+      try {
+        const eodKey = `eod_${store.id}_${new Date().toISOString().slice(0, 10)}`;
+        setEodTime(localStorage.getItem(eodKey));
+      } catch {}
       setLoading(false);
     };
     load();
   }, [store]);
 
-  if (loading) return <div className="p-8 text-gray-400">Loading…</div>;
+  const handleEOD = () => {
+    if (!store) return;
+    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    try {
+      const eodKey = `eod_${store.id}_${new Date().toISOString().slice(0, 10)}`;
+      localStorage.setItem(eodKey, now);
+    } catch {}
+    setEodTime(now);
+    router.push('/dashboard/reports?period=today');
+  };
 
   const today = new Date();
   const todayLabel = fmt(today);
 
+  if (loading) return <div className="p-8 text-gray-400">Loading…</div>;
+
   return (
     <div className="p-8">
       {/* Header */}
-      <div className="flex items-start justify-between mb-6 flex-wrap gap-4">
+      <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
+        <h1 className="text-2xl font-extrabold text-gray-900">Overview</h1>
+        <p className="text-gray-500 text-sm">Welcome back, {store?.name ?? 'store owner'} 👋</p>
+      </div>
+
+      {/* Today date banner + EOD button */}
+      <div className="mb-6 bg-gray-900 text-white rounded-2xl px-6 py-5 flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">Overview</h1>
-          <p className="text-gray-500 mt-1">Welcome back, {store?.name ?? 'store owner'} 👋</p>
+          <p className="text-gray-400 text-xs font-semibold uppercase tracking-widest">Today</p>
+          <p className="text-xl font-extrabold mt-0.5">{todayLabel}</p>
         </div>
-        <button
-          onClick={() => setEodOpen(true)}
-          className="flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white px-5 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm"
-        >
-          🌙 End of Day Report
-        </button>
+        {eodTime ? (
+          <div className="bg-white/10 rounded-xl px-4 py-2.5 text-center flex-shrink-0">
+            <p className="text-xs text-gray-300 mb-0.5">Day closed</p>
+            <p className="text-sm font-bold text-white">✅ {eodTime}</p>
+          </div>
+        ) : (
+          <button
+            onClick={handleEOD}
+            className="flex-shrink-0 bg-white text-gray-900 hover:bg-gray-100 font-bold px-5 py-2.5 rounded-xl text-sm transition"
+          >
+            🌙 End of Day
+          </button>
+        )}
       </div>
 
       <LicenseCard expiresAt={licenseExpiresAt} activatedAt={licenseActivatedAt} />
 
       {/* Today's stats */}
       <div className="mb-2">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">
-          📅 Today — {todayLabel}
-        </p>
+        <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">📅 Today's Activity</p>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           <StatCard icon="🛒" label="Orders Today"     value={todayOrders.length} accent />
           <StatCard icon="💰" label="Revenue Today"    value={`$${todayRevenue.toFixed(2)}`} accent />
@@ -234,103 +261,6 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {/* End of Day Modal */}
-      {eodOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setEodOpen(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
-            {/* Modal header */}
-            <div className="bg-gray-900 text-white rounded-t-2xl px-6 py-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-gray-400 uppercase tracking-widest mb-1">End of Day Report</p>
-                  <h2 className="text-xl font-extrabold">{store?.name}</h2>
-                  <p className="text-gray-300 text-sm mt-0.5">{todayLabel}</p>
-                </div>
-                <button onClick={() => setEodOpen(false)} className="text-gray-400 hover:text-white text-2xl font-bold leading-none">✕</button>
-              </div>
-            </div>
-
-            <div className="p-6 space-y-6">
-              {/* Summary cards */}
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-green-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs font-semibold text-green-600 uppercase tracking-wide">Revenue</p>
-                  <p className="text-2xl font-extrabold text-green-800 mt-1">${todayRevenue.toFixed(2)}</p>
-                  <p className="text-xs text-green-600 mt-0.5">from delivered orders</p>
-                </div>
-                <div className="bg-blue-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs font-semibold text-blue-600 uppercase tracking-wide">Orders</p>
-                  <p className="text-2xl font-extrabold text-blue-800 mt-1">{todayOrders.length}</p>
-                  <p className="text-xs text-blue-600 mt-0.5">placed today</p>
-                </div>
-                <div className="bg-purple-50 rounded-2xl p-4 text-center">
-                  <p className="text-xs font-semibold text-purple-600 uppercase tracking-wide">Delivered</p>
-                  <p className="text-2xl font-extrabold text-purple-800 mt-1">{todayDelivered}</p>
-                  <p className="text-xs text-purple-600 mt-0.5">completed</p>
-                </div>
-              </div>
-
-              {/* Status breakdown */}
-              {todayOrders.length > 0 && (() => {
-                const groups: Record<string, number> = {};
-                todayOrders.forEach(o => { groups[o.status] = (groups[o.status] ?? 0) + 1; });
-                return (
-                  <div>
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-2">Order Breakdown</p>
-                    <div className="flex flex-wrap gap-2">
-                      {Object.entries(groups).map(([st, cnt]) => (
-                        <span key={st} className={`px-3 py-1.5 rounded-full text-xs font-bold ${STATUS_COLOR[st as keyof typeof STATUS_COLOR] ?? 'bg-gray-100 text-gray-600'}`}>
-                          {ORDER_STATUS_LABEL[st as keyof typeof ORDER_STATUS_LABEL] ?? st}: {cnt}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Orders list */}
-              <div>
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">Today's Orders</p>
-                {todayOrders.length === 0 ? (
-                  <div className="bg-gray-50 rounded-2xl p-8 text-center text-gray-400">
-                    <p className="text-3xl mb-2">🛒</p>
-                    <p className="font-semibold">No orders today yet</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {todayOrders.map((order, i) => (
-                      <div key={order.id} className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <span className="text-xs text-gray-400 font-bold w-5 text-center">{i + 1}</span>
-                          <div>
-                            <p className="font-semibold text-gray-900 text-sm">{order.customer_name ?? 'Guest'}</p>
-                            <p className="text-xs text-gray-400">
-                              {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                              {order.customer_phone ? ` · ${order.customer_phone}` : ''}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${STATUS_COLOR[order.status]}`}>
-                            {ORDER_STATUS_LABEL[order.status]}
-                          </span>
-                          <span className="font-extrabold text-gray-900 text-sm">${Number(order.total).toFixed(2)}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Footer total */}
-              <div className="border-t border-gray-100 pt-4 flex items-center justify-between">
-                <span className="text-sm text-gray-500">Total revenue today</span>
-                <span className="text-2xl font-extrabold text-gray-900">${todayRevenue.toFixed(2)}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
