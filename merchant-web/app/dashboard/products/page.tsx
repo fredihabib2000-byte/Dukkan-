@@ -77,18 +77,51 @@ export default function ProductsPage() {
     fetchProducts(page, debouncedSearch);
   };
 
+  const [stockEdit, setStockEdit] = useState<{ id: string; value: string } | null>(null);
+  const [bulkLoading, setBulkLoading] = useState(false);
+
+  const startStockEdit = (product: Product) => {
+    setStockEdit({ id: product.id, value: product.stock_quantity?.toString() ?? '0' });
+  };
+
+  const saveStock = async (product: Product) => {
+    if (!stockEdit || stockEdit.id !== product.id) return;
+    const qty = parseInt(stockEdit.value) || 0;
+    await supabase.from('products').update({ track_inventory: true, stock_quantity: qty }).eq('id', product.id);
+    setProducts(prev => prev.map(p => p.id === product.id ? { ...p, track_inventory: true, stock_quantity: qty } : p));
+    setStockEdit(null);
+  };
+
+  const enableTrackingForAll = async () => {
+    if (!store) return;
+    if (!confirm(`Enable stock tracking for ALL ${totalCount} products? You can then set quantities inline in the table.`)) return;
+    setBulkLoading(true);
+    await supabase.from('products')
+      .update({ track_inventory: true, stock_quantity: 0 })
+      .eq('store_id', store.id)
+      .eq('track_inventory', false);
+    fetchProducts(page, debouncedSearch);
+    setBulkLoading(false);
+  };
+
   const catName = (id: string | null) => categories.find(c => c.id === id)?.name ?? '—';
-  const filtered = products;
 
   return (
     <div className="p-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-extrabold text-gray-900">Products</h1>
-        <button onClick={() => { setEditing(null); setModalOpen(true); }}
-          className="bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-brand-700 transition text-sm"
-        >
-          + Add Product
-        </button>
+        <div className="flex items-center gap-3">
+          <button onClick={enableTrackingForAll} disabled={bulkLoading}
+            className="border border-gray-200 bg-white text-gray-700 px-4 py-2.5 rounded-xl font-semibold hover:bg-gray-50 transition text-sm disabled:opacity-50"
+          >
+            {bulkLoading ? '…' : '📦 Enable tracking for all'}
+          </button>
+          <button onClick={() => { setEditing(null); setModalOpen(true); }}
+            className="bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-brand-700 transition text-sm"
+          >
+            + Add Product
+          </button>
+        </div>
       </div>
 
       {/* Search */}
@@ -106,7 +139,7 @@ export default function ProductsPage() {
         <div className="text-gray-400 text-center py-16">Loading…</div>
       ) : (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-          {filtered.length === 0 ? (
+          {products.length === 0 ? (
             <div className="p-16 text-center text-gray-400">No products yet. Add your first one!</div>
           ) : (
             <table className="w-full text-sm">
@@ -122,7 +155,7 @@ export default function ProductsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {filtered.map(product => (
+                {products.map(product => (
                   <tr key={product.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -152,16 +185,43 @@ export default function ProductsPage() {
                       ) : <span className="text-gray-300">—</span>}
                     </td>
                     <td className="px-6 py-4 text-center">
-                      {!product.track_inventory ? (
-                        <span className="text-gray-300 text-xs">—</span>
+                      {stockEdit?.id === product.id && stockEdit ? (
+                        <input
+                          type="number" min="0" autoFocus
+                          value={stockEdit.value}
+                          onChange={e => setStockEdit({ id: product.id, value: e.target.value })}
+                          onBlur={() => saveStock(product)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') saveStock(product);
+                            if (e.key === 'Escape') setStockEdit(null);
+                          }}
+                          className="w-20 border border-brand-400 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                      ) : !product.track_inventory ? (
+                        <button onClick={() => startStockEdit(product)}
+                          className="text-gray-300 text-xs hover:text-brand-500 hover:underline transition" title="Click to set stock">
+                          + Set stock
+                        </button>
                       ) : product.stock_quantity === 0 ? (
-                        <span className="bg-red-100 text-red-700 text-xs font-bold px-2 py-1 rounded-full">Out of Stock</span>
+                        <button onClick={() => startStockEdit(product)}
+                          className="bg-red-100 text-red-700 text-xs font-bold px-2 py-1 rounded-full hover:bg-red-200 transition">
+                          Out of Stock
+                        </button>
                       ) : product.stock_quantity != null && product.stock_quantity <= 5 ? (
-                        <span className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-1 rounded-full">{product.stock_quantity} left</span>
+                        <button onClick={() => startStockEdit(product)}
+                          className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-1 rounded-full hover:bg-orange-200 transition">
+                          {product.stock_quantity} left
+                        </button>
                       ) : product.stock_quantity != null ? (
-                        <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full">{product.stock_quantity} in stock</span>
+                        <button onClick={() => startStockEdit(product)}
+                          className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full hover:bg-green-200 transition">
+                          {product.stock_quantity} in stock
+                        </button>
                       ) : (
-                        <span className="text-gray-300 text-xs">—</span>
+                        <button onClick={() => startStockEdit(product)}
+                          className="text-gray-300 text-xs hover:text-brand-500 hover:underline transition">
+                          + Set stock
+                        </button>
                       )}
                     </td>
                     <td className="px-6 py-4 text-center">
