@@ -71,7 +71,7 @@ function ReportsPageInner() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [period, setPeriod] = useState<Period>((searchParams.get('period') as Period) ?? 'all');
+  const [period, setPeriod] = useState<Period>((searchParams?.get('period') as Period) ?? 'all');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState(todayStr());
   const [sortKey, setSortKey] = useState<SortKey>('total_spent');
