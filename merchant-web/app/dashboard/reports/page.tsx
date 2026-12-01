@@ -37,8 +37,9 @@ function getPeriodDates(period: Period): { from?: string; to?: string } {
   const now = new Date();
   const to = now.toISOString();
   if (period === 'today') {
-    const from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    return { from, to };
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+    const end   = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    return { from: start.toISOString(), to: end.toISOString() };
   }
   if (period === 'week') {
     const d = new Date(now);
@@ -145,7 +146,14 @@ export default function ReportsPage() {
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-2xl font-extrabold text-gray-900">Sales by Customer</h1>
-            <p className="text-sm text-gray-500 mt-1">Top customers ranked by total amount spent.</p>
+            <p className="text-sm text-gray-500 mt-1">
+              Top customers ranked by total amount spent
+              {period === 'today' && (
+                <span className="ml-2 bg-brand-100 text-brand-700 text-xs font-bold px-2 py-0.5 rounded-full">
+                  📅 {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' })}
+                </span>
+              )}
+            </p>
           </div>
           {/* Period filter */}
           <div className="flex gap-2 flex-wrap">
