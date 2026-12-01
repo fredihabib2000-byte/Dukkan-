@@ -94,7 +94,7 @@ export default function CartScreen() {
         </View>
         <TouchableOpacity
           style={styles.checkoutBtn}
-          onPress={() => router.push('/checkout')}
+          onPress={() => router.push('/(tabs)/checkout')}
         >
           <Text style={styles.checkoutText}>Proceed to Checkout</Text>
           <Ionicons name="arrow-forward" size={18} color="#fff" />
