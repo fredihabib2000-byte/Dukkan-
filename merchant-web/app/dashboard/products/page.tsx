@@ -246,7 +246,7 @@ export default function ProductsPage() {
                           className="bg-red-100 text-red-700 text-xs font-bold px-2 py-1 rounded-full hover:bg-red-200 transition">
                           Out of Stock
                         </button>
-                      ) : product.stock_quantity != null && product.stock_quantity <= 5 ? (
+                      ) : product.stock_quantity != null && product.stock_quantity <= 10 ? (
                         <button onClick={() => startStockEdit(product)}
                           className="bg-orange-100 text-orange-700 text-xs font-bold px-2 py-1 rounded-full hover:bg-orange-200 transition">
                           {product.stock_quantity} left

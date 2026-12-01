@@ -27,7 +27,7 @@ export default function ProductDetailScreen() {
   const cartItem = items.find((i) => i.product.id === id);
   const inCart = !!cartItem;
   const isOutOfStock = (p: Product) => p.track_inventory && p.stock_quantity === 0;
-  const isLowStock = (p: Product) => p.track_inventory && p.stock_quantity != null && p.stock_quantity > 0 && p.stock_quantity <= 5;
+  const isLowStock = (p: Product) => p.track_inventory && p.stock_quantity != null && p.stock_quantity > 0 && p.stock_quantity <= 10;
 
   useEffect(() => {
     supabase.from('products').select('*, store:stores(id, slug)').eq('id', id).single()
@@ -111,6 +111,9 @@ export default function ProductDetailScreen() {
 
   const img = product.images?.[0];
   const hasDiscount = !!product.discount_percent;
+  const maxAddable = product.track_inventory && product.stock_quantity != null
+    ? Math.max(0, product.stock_quantity - (cartItem?.quantity ?? 0))
+    : Infinity;
 
   return (
     <View style={styles.container}>
@@ -237,7 +240,11 @@ export default function ProductDetailScreen() {
                 <Ionicons name="remove" size={20} color="#374151" />
               </TouchableOpacity>
               <Text style={styles.qty}>{quantity}</Text>
-              <TouchableOpacity style={[styles.qtyBtn, styles.qtyBtnAdd]} onPress={() => setQuantity(quantity + 1)}>
+              <TouchableOpacity
+                style={[styles.qtyBtn, styles.qtyBtnAdd, quantity >= maxAddable && { opacity: 0.3 }]}
+                onPress={() => { if (quantity < maxAddable) setQuantity(quantity + 1); }}
+                disabled={quantity >= maxAddable}
+              >
                 <Ionicons name="add" size={20} color="#fff" />
               </TouchableOpacity>
             </View>

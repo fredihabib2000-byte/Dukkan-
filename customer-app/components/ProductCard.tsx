@@ -15,7 +15,8 @@ export function ProductCard({ product, storeId, onPress }: Props) {
   const img = product.images?.[0];
   const saved = isSaved(product.id);
   const isOutOfStock = product.track_inventory && product.stock_quantity === 0;
-  const isLowStock = product.track_inventory && product.stock_quantity != null && product.stock_quantity > 0 && product.stock_quantity <= 5;
+  const isLowStock = product.track_inventory && product.stock_quantity != null && product.stock_quantity > 0 && product.stock_quantity <= 10;
+  const atStockLimit = product.track_inventory && product.stock_quantity != null && qty >= product.stock_quantity;
 
   return (
     <TouchableOpacity style={styles.card} onPress={isOutOfStock ? undefined : onPress} activeOpacity={isOutOfStock ? 1 : 0.9}>
@@ -105,8 +106,9 @@ export function ProductCard({ product, storeId, onPress }: Props) {
               </TouchableOpacity>
               <Text style={styles.qty}>{qty}</Text>
               <TouchableOpacity
-                style={[styles.qtyBtn, styles.qtyBtnAdd]}
-                onPress={(e) => { e.stopPropagation(); addItem(product, storeId); }}
+                style={[styles.qtyBtn, styles.qtyBtnAdd, atStockLimit && styles.qtyBtnDisabled]}
+                onPress={(e) => { e.stopPropagation(); if (!atStockLimit) addItem(product, storeId); }}
+                disabled={atStockLimit}
               >
                 <Ionicons name="add" size={14} color="#fff" />
               </TouchableOpacity>
@@ -160,6 +162,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center', alignItems: 'center',
   },
   qtyBtnAdd: { backgroundColor: '#16A34A' },
+  qtyBtnDisabled: { opacity: 0.3 },
   qty: { fontSize: 14, fontWeight: '700', color: '#111827', minWidth: 18, textAlign: 'center' },
   outOfStockOverlay: {
     ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.45)',
