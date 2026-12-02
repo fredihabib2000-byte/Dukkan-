@@ -96,9 +96,11 @@ export default function DashboardPage() {
   // License
   const [licenseExpiresAt, setLicenseExpiresAt]     = useState<string | null>(null);
   const [licenseActivatedAt, setLicenseActivatedAt] = useState<string | null>(null);
+  const [suspended, setSuspended] = useState(false);
 
   const router = useRouter();
   const [eodTime, setEodTime] = useState<string | null>(null);
+  const [showEodConfirm, setShowEodConfirm] = useState(false);
 
   useEffect(() => {
     if (!store) return;
@@ -106,10 +108,11 @@ export default function DashboardPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data: lc } = await supabase
-          .from('license_codes').select('expires_at, used_at')
+          .from('license_codes').select('expires_at, used_at, suspended_at')
           .eq('used_by', user.id).maybeSingle();
-        if (lc?.expires_at) setLicenseExpiresAt(lc.expires_at);
-        if (lc?.used_at)    setLicenseActivatedAt(lc.used_at);
+        if (lc?.expires_at)   setLicenseExpiresAt(lc.expires_at);
+        if (lc?.used_at)      setLicenseActivatedAt(lc.used_at);
+        if (lc?.suspended_at) setSuspended(true);
       }
 
       const { start, end } = todayRange();
@@ -152,7 +155,7 @@ export default function DashboardPage() {
     load();
   }, [store]);
 
-  const handleEOD = () => {
+  const confirmEOD = () => {
     if (!store) return;
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     try {
@@ -160,6 +163,7 @@ export default function DashboardPage() {
       localStorage.setItem(eodKey, now);
     } catch {}
     setEodTime(now);
+    setShowEodConfirm(false);
     router.push('/dashboard/reports?period=today');
   };
 
@@ -168,6 +172,14 @@ export default function DashboardPage() {
   const isEvening = today.getHours() >= 17; // 5pm+
 
   if (loading) return <div className="p-8 text-gray-400">Loading…</div>;
+
+  if (suspended) return (
+    <div className="p-8 flex flex-col items-center justify-center min-h-[60vh] gap-4">
+      <div className="text-6xl">🔒</div>
+      <h2 className="text-2xl font-extrabold text-red-600">Account Suspended</h2>
+      <p className="text-gray-500 text-center max-w-sm">Your account has been suspended. Please contact the administrator to restore access.</p>
+    </div>
+  );
 
   return (
     <div className="p-8">
@@ -195,7 +207,7 @@ export default function DashboardPage() {
           </div>
         ) : (
           <button
-            onClick={handleEOD}
+            onClick={() => setShowEodConfirm(true)}
             className={`flex-shrink-0 font-bold px-6 py-3 rounded-xl text-sm transition ${
               isEvening
                 ? 'bg-orange-400 hover:bg-orange-300 text-gray-900 animate-pulse shadow-lg shadow-orange-900/50'
@@ -272,5 +284,34 @@ export default function DashboardPage() {
       </div>
 
     </div>
+
+    {/* EOD Confirmation Modal */}
+    {showEodConfirm && (
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 flex flex-col gap-4">
+          <div className="text-center">
+            <div className="text-5xl mb-3">🌙</div>
+            <h2 className="text-xl font-extrabold text-gray-900">Close the Day?</h2>
+            <p className="text-gray-500 text-sm mt-2">
+              Are you sure you want to end today&apos;s work? This action is recorded for today.
+            </p>
+          </div>
+          <div className="flex gap-3 mt-2">
+            <button
+              onClick={() => setShowEodConfirm(false)}
+              className="flex-1 py-3 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={confirmEOD}
+              className="flex-1 py-3 rounded-xl bg-gray-900 text-white font-bold hover:bg-gray-800 transition"
+            >
+              Yes, Close Day
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
   );
 }
