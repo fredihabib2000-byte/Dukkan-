@@ -147,8 +147,15 @@ export default function DashboardPage() {
       setTodayDelivered(todays.filter(o => o.status === 'delivered').length);
 
       try {
-        const eodKey = `eod_${store.id}_${new Date().toISOString().slice(0, 10)}`;
-        setEodTime(localStorage.getItem(eodKey));
+        const eodKey = `eod_ts_${store.id}`;
+        const ts = localStorage.getItem(eodKey);
+        if (ts) {
+          const elapsed = Date.now() - Number(ts);
+          if (elapsed < 12 * 60 * 60 * 1000) {
+            // within 12 hours — show closed time
+            setEodTime(new Date(Number(ts)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          }
+        }
       } catch {}
       setLoading(false);
     };
@@ -157,12 +164,13 @@ export default function DashboardPage() {
 
   const confirmEOD = () => {
     if (!store) return;
-    const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const now = Date.now();
+    const timeLabel = new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     try {
-      const eodKey = `eod_${store.id}_${new Date().toISOString().slice(0, 10)}`;
-      localStorage.setItem(eodKey, now);
+      const eodKey = `eod_ts_${store.id}`;
+      localStorage.setItem(eodKey, String(now));
     } catch {}
-    setEodTime(now);
+    setEodTime(timeLabel);
     setShowEodConfirm(false);
     router.push('/dashboard/reports?period=today');
   };
