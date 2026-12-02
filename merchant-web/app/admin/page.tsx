@@ -167,6 +167,7 @@ export default function AdminPage() {
   ];
 
   return (
+    <>
     <div className="flex h-screen bg-gray-50 overflow-hidden font-sans">
 
       {/* ── Sidebar ── */}
@@ -506,5 +507,6 @@ export default function AdminPage() {
         </div>
       </div>
     )}
+    </>
   );
 }
