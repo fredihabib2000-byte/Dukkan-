@@ -14,6 +14,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [suspended, setSuspended] = useState(false);
 
   useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { router.push('/'); return; }
       if (user.email === ADMIN_EMAIL) { router.push('/admin'); return; }
@@ -23,10 +25,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         .select('suspended_at')
         .eq('used_by', user.id)
         .maybeSingle();
-      if (lc?.suspended_at) { setSuspended(true); }
-
+      if (lc?.suspended_at) setSuspended(true);
       setAuthChecked(true);
+
+      // Real-time: watch for suspension changes while user is active
+      channel = supabase
+        .channel('license-suspend-watch')
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'license_codes',
+          filter: `used_by=eq.${user.id}`,
+        }, (payload) => {
+          if (payload.new?.suspended_at) setSuspended(true);
+          else setSuspended(false);
+        })
+        .subscribe();
     });
+
+    return () => { if (channel) supabase.removeChannel(channel); };
   }, [router]);
 
   useEffect(() => {
