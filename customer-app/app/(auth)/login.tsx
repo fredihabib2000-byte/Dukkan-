@@ -26,7 +26,9 @@ export default function LoginScreen() {
       return;
     }
     setResetting(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: 'dmarket://(auth)/reset-password',
+    });
     setResetting(false);
     if (error) {
       Alert.alert('Error', error.message);
