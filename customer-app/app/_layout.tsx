@@ -5,12 +5,17 @@ import { Linking, View, Text, Animated, StyleSheet } from 'react-native';
 import { supabase } from '@/lib/supabase';
 import { useWishlistStore } from '@/store/wishlist';
 
-const parseHashParams = (url: string): Record<string, string> => {
-  const hash = url.split('#')[1] || '';
-  return Object.fromEntries(hash.split('&').filter(Boolean).map(p => {
+const parseParams = (part: string): Record<string, string> =>
+  Object.fromEntries(part.split('&').filter(Boolean).map(p => {
     const [k, v] = p.split('=');
-    return [k, decodeURIComponent(v || '')];
+    return [k, decodeURIComponent((v || '').replace(/\+/g, ' '))];
   }));
+
+// Query (?a=b) and fragment (#a=b) params of a deep link, query wins.
+const parseUrlParams = (url: string): Record<string, string> => {
+  const [beforeHash, hash = ''] = url.split('#');
+  const query = beforeHash.split('?')[1] || '';
+  return { ...parseParams(hash), ...parseParams(query) };
 };
 
 export default function RootLayout() {
@@ -35,17 +40,26 @@ export default function RootLayout() {
     return () => subscription.unsubscribe();
   }, []);
 
+  const handledCodes = useRef(new Set<string>());
+
   useEffect(() => {
+    // Only the password-reset link is handled here. Sessions are never built
+    // from tokens in a URL (anyone can craft a dmarket:// link): the link
+    // carries a PKCE ?code= that is exchanged with the code verifier saved on
+    // this device when the reset was requested. A link opened on another
+    // device, or a forged one, simply fails to exchange.
     const handleUrl = async (url: string) => {
-      if (!url.includes('type=recovery') && !url.includes('access_token')) return;
-      const params = parseHashParams(url);
-      if (params.access_token) {
-        await supabase.auth.setSession({
-          access_token: params.access_token,
-          refresh_token: params.refresh_token || '',
-        });
-        router.replace('/(auth)/reset-password');
+      const path = url.split(/[?#]/)[0];
+      if (!path.endsWith('reset-password')) return;
+      const params = parseUrlParams(url);
+      if (params.error || !params.code) {
+        router.replace({ pathname: '/(auth)/reset-password', params: { error: '1' } });
+        return;
       }
+      if (handledCodes.current.has(params.code)) return;
+      handledCodes.current.add(params.code);
+      const { error } = await supabase.auth.exchangeCodeForSession(params.code);
+      router.replace({ pathname: '/(auth)/reset-password', params: error ? { error: '1' } : {} });
     };
 
     Linking.getInitialURL().then(url => { if (url) handleUrl(url); });
