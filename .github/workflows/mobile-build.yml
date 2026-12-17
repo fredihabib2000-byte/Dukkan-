@@ -1,10 +1,8 @@
 name: Build Mobile App
 
+# Manual only: an EAS build on every push to main used up build credits and
+# shipped untested commits. Run it from the Actions tab when you want a build.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'customer-app/**'
   workflow_dispatch:
     inputs:
       platform:
