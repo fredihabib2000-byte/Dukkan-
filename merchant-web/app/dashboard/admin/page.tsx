@@ -2,8 +2,7 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-
-const ADMIN_EMAIL = 'fredihabib2000@gmail.com';
+import { isPlatformAdmin } from '@/lib/admin';
 
 interface LicenseCode {
   id: string; code: string; store_name_hint: string | null;
@@ -31,8 +30,8 @@ export default function AdminPage() {
   const [copied, setCopied]     = useState('');
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user || user.email !== ADMIN_EMAIL) router.push('/dashboard');
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user || !(await isPlatformAdmin())) router.push('/dashboard');
       else { loadCodes(); loadCustomers(); }
     });
   }, [router]);

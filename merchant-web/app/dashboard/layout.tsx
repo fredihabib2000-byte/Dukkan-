@@ -2,10 +2,9 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { isPlatformAdmin } from '@/lib/admin';
 import { useStore } from '@/hooks/useStore';
 import { Sidebar } from '@/components/Sidebar';
-
-const ADMIN_EMAIL = 'fredihabib2000@gmail.com';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -18,7 +17,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { router.push('/'); return; }
-      if (user.email === ADMIN_EMAIL) { router.push('/admin'); return; }
+      if (await isPlatformAdmin()) { router.push('/admin'); return; }
 
       const { data: lc } = await supabase
         .from('license_codes')

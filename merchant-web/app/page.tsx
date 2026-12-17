@@ -3,6 +3,7 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { isPlatformAdmin } from '@/lib/admin';
 
 type Lang = 'en' | 'ar';
 
@@ -41,7 +42,7 @@ export default function LoginPage() {
     if (!user) { setLoading(false); return; }
 
     // Admin → admin portal
-    if (user.email === 'fredihabib2000@gmail.com') {
+    if (await isPlatformAdmin()) {
       router.push('/admin'); return;
     }
 

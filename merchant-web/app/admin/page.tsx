@@ -2,8 +2,8 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { isPlatformAdmin } from '@/lib/admin';
 
-const ADMIN_EMAIL = 'fredihabib2000@gmail.com';
 const PORTAL_URL  = 'https://dukkan-merchant.vercel.app';
 
 interface LicenseCode {
@@ -95,9 +95,9 @@ export default function AdminPage() {
 
   useEffect(() => {
     setMounted(true);
-    supabase.auth.getUser().then(({ data: { user } }) => {
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) { router.push('/'); return; }
-      if (user.email !== ADMIN_EMAIL) { router.push('/dashboard'); return; }
+      if (!(await isPlatformAdmin())) { router.push('/dashboard'); return; }
       loadCodes(); loadCustomers();
     });
   }, [router]);
