@@ -94,6 +94,10 @@ export default function CheckoutScreen() {
   const [locating, setLocating] = useState(false);
   const [storeName, setStoreName] = useState('');
   const [deliveryFee, setDeliveryFee] = useState(2.00);
+  const [freeDeliveryAbove, setFreeDeliveryAbove] = useState<number | null>(null);
+  // One id per checkout attempt: retries after a network error reuse it so the
+  // server returns the same order instead of creating a duplicate.
+  const clientRef = useRef<string>(uuid());
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>('now');
   const [instructions, setInstructions] = useState<Instruction[]>([]);
   const [showNotes, setShowNotes] = useState(false);
@@ -123,15 +127,18 @@ export default function CheckoutScreen() {
     ? parseFloat((subtotal * discountPercent / 100).toFixed(2))
     : 0;
   const voucherAmount = voucherApplied ? parseFloat((subtotal * voucherDiscount / 100).toFixed(2)) : 0;
-  const orderTotal = subtotal + deliveryFee - discountAmount - voucherAmount;
+  // Preview only — place_order recomputes everything from the database.
+  const effectiveDeliveryFee = freeDeliveryAbove != null && subtotal >= freeDeliveryAbove ? 0 : deliveryFee;
+  const orderTotal = subtotal + effectiveDeliveryFee - discountAmount - voucherAmount;
 
   useEffect(() => {
     if (!storeId) return;
-    supabase.from('stores').select('name, delivery_fee, wish_number, phone').eq('id', storeId).single()
+    supabase.from('stores').select('name, delivery_fee, free_delivery_above, wish_number, phone').eq('id', storeId).single()
       .then(({ data }) => {
         if (data) {
           setStoreName(data.name);
           setDeliveryFee(data.delivery_fee ?? 2.00);
+          setFreeDeliveryAbove(data.free_delivery_above ?? null);
           setWishNumber(data.wish_number ?? null);
           setStorePhone(data.phone ?? null);
         }
@@ -211,7 +218,6 @@ export default function CheckoutScreen() {
 
     const { data: { user } } = await supabase.auth.getUser();
 
-    const orderId = uuid();
     const fullAddress = [address, building, floor].filter(Boolean).join(', ');
     const otherInstructions = instructions.filter(k => k !== 'write');
     const instructionNote = otherInstructions.length > 0
@@ -221,63 +227,40 @@ export default function CheckoutScreen() {
       ? `Scheduled: ${scheduledTime}${instructionNote ? ' | ' + instructionNote : ''}`
       : instructionNote;
 
-    // Redeem points for % discount if chosen
-    let discountApplied = 0;
-    if (redeemPoints && loyaltyEnabled && pointsBalance >= pointsThreshold && user?.id) {
-      const { data: rd } = await supabase.rpc('redeem_points_discount', { p_store_id: storeId });
-      if (rd?.success) discountApplied = parseFloat((subtotal * rd.discount_percent / 100).toFixed(2));
-    }
+    const usePoints = redeemPoints && loyaltyEnabled && pointsBalance >= pointsThreshold && !!user?.id;
 
-    const finalDeliveryFee = deliveryFee;
-    const finalVoucherDiscount = voucherApplied ? parseFloat((subtotal * voucherDiscount / 100).toFixed(2)) : 0;
-    const finalTotal = parseFloat((subtotal + finalDeliveryFee - discountApplied - finalVoucherDiscount).toFixed(2));
-
-    const { error } = await supabase.from('orders').insert({
-      id: orderId,
-      store_id: storeId,
-      user_id: user?.id ?? null,
-      customer_name: name.trim(),
-      customer_phone: phone.trim(),
-      subtotal,
-      delivery_fee: finalDeliveryFee,
-      discount_amount: discountApplied + finalVoucherDiscount,
-      total: finalTotal,
-      notes: deliveryNote || null,
-      delivery_address: fullAddress,
-      delivery_lat: gpsLat,
-      delivery_lng: gpsLng,
-      payment_method: paymentMethod,
-      status: 'pending',
+    // Prices, delivery fee, points and voucher are all computed and consumed
+    // server side in one transaction (supabase/migrations/..._place_order.sql).
+    const { data: placed, error } = await supabase.rpc('place_order', {
+      p_store_id: storeId,
+      p_items: items.map(item => ({ product_id: item.product.id, quantity: item.quantity })),
+      p_customer_name: name.trim(),
+      p_customer_phone: phone.trim(),
+      p_delivery_address: fullAddress,
+      p_delivery_lat: gpsLat,
+      p_delivery_lng: gpsLng,
+      p_notes: deliveryNote || null,
+      p_payment_method: paymentMethod,
+      p_voucher_code: voucherApplied && voucherCode.trim() ? voucherCode.trim() : null,
+      p_redeem_points: usePoints,
+      p_client_ref: clientRef.current,
     });
 
-    if (error) {
+    if (error || !placed?.order_id) {
       setLoading(false);
-      Alert.alert('Error', 'Could not place order. Please try again.');
+      Alert.alert('Could not place order', error?.message || 'Please try again.');
       return;
     }
 
-    // Mark voucher as used with real order ID
-    if (voucherApplied && voucherCode) {
-      await supabase.rpc('apply_voucher', {
-        p_code: voucherCode.trim(),
-        p_store_id: storeId,
-        p_order_id: orderId,
-      });
-    }
-
-    await supabase.from('order_items').insert(
-      items.map(item => ({
-        order_id: orderId,
-        product_id: item.product.id,
-        product_name: item.product.name,
-        product_image: item.product.images?.[0] ?? null,
-        unit_price: item.product.price,
-        quantity: item.quantity,
-        total: item.product.price * item.quantity,
-      }))
-    );
+    // Server values win over the on-screen preview.
+    const discountApplied = typeof placed.points_discount === 'number' ? placed.points_discount : (usePoints ? discountAmount : 0);
+    const finalVoucherDiscount = typeof placed.voucher_discount === 'number' ? placed.voucher_discount : voucherAmount;
+    const finalDeliveryFee = typeof placed.delivery_fee === 'number' ? placed.delivery_fee : effectiveDeliveryFee;
+    const finalSubtotal = typeof placed.subtotal === 'number' ? placed.subtotal : subtotal;
+    const finalTotal = typeof placed.total === 'number' ? placed.total : parseFloat(orderTotal.toFixed(2));
 
     clearCart();
+    clientRef.current = uuid();
     setLoading(false);
 
     const itemsList = items.map(i => `• ${i.product.name} × ${i.quantity}`).join('\n');
@@ -305,7 +288,7 @@ export default function CheckoutScreen() {
       : '';
 
     const storeMsg = encodeURIComponent(
-      `🛒 *New Order — ${storeName}*\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}${voucherLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}\n💳 ${paymentMethod === 'wish' ? 'Wish' : 'Cash on Delivery'}${scheduledLine}${instrLine}${notesLine}`
+      `🛒 *New Order — ${storeName}*\n\n${itemsList}\n\nSubtotal: $${finalSubtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}${voucherLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}\n💳 ${paymentMethod === 'wish' ? 'Wish' : 'Cash on Delivery'}${scheduledLine}${instrLine}${notesLine}`
     );
 
     const toStore = () => {
@@ -319,7 +302,7 @@ export default function CheckoutScreen() {
       const wDigits = wishNumber.replace(/\D/g, '');
       const wNum = wDigits.startsWith('961') ? wDigits : `961${wDigits}`;
       const wishMsg = encodeURIComponent(
-        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${subtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}${voucherLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}${scheduledLine}${instrLine}${notesLine}`
+        `🛒 *New Order — ${storeName}*\n💜 Paid via Wish\n\n${itemsList}\n\nSubtotal: $${finalSubtotal.toFixed(2)}\nDelivery: ${finalDeliveryFee === 0 ? 'Free' : '$' + finalDeliveryFee.toFixed(2)}${discountLine}${voucherLine}\n*Total: $${finalTotal.toFixed(2)}*\n\n📍 ${fullAddress}${mapsLine}\n📞 ${name.trim()} — ${phone.trim()}${scheduledLine}${instrLine}${notesLine}`
       );
       const buttons: any[] = [
         { text: 'Confirm Wish Payment 💜', onPress: () => { Linking.openURL(`whatsapp://send?phone=${wNum}&text=${wishMsg}`); router.replace('/(tabs)/orders'); } },
@@ -613,7 +596,7 @@ export default function CheckoutScreen() {
           <View style={styles.lineRow}>
             <Text style={styles.lineLabel}>Delivery Charge</Text>
             <Text style={styles.lineValue}>
-              {deliveryFee === 0 ? 'Free' : `$${deliveryFee.toFixed(2)}`}
+              {effectiveDeliveryFee === 0 ? 'Free' : `$${effectiveDeliveryFee.toFixed(2)}`}
             </Text>
           </View>
           {discountAmount > 0 && (
